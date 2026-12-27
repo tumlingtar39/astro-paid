@@ -1,4 +1,4 @@
-import { Language, VastuAnalysisResult, VastuDirectionCode, VastuRoomType } from '../types';
+import type { Language, VastuAnalysisResult, VastuDirectionCode, VastuRoomType } from '../types';
 
 export type VastuRoomCategory = 'core' | 'rooms' | 'water_utility';
 
