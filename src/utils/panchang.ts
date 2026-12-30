@@ -5,10 +5,13 @@ import { Language, RashifalItem } from '../types';
 import { ALL_RASHI_FORECASTS } from '../data/rashiForecasts';
 import {
   calculateFullKundali,
+  calculateJulianDay,
+  calculateLahiriAyanamsa,
+  calculatePlanetaryPositions,
   getSamvatsaraAtBirth,
   RASHI_NAMES,
 } from './kundaliEngine';
-import { convertADToBS, NEPALI_MONTHS_NE } from './nepaliCalendar';
+import { convertADToBS, convertBSToAD, getDaysInBSMonth, NEPALI_MONTHS_EN, NEPALI_MONTHS_NE } from './nepaliCalendar';
 import { NEPAL_77_DISTRICTS, WORLD_COUNTRIES, CityPreset } from './cityPresets';
 
 export const NEPAL_STD_TZ_HOURS = 5.75; // UTC+05:45 (Nepal Standard Time)
@@ -1034,221 +1037,475 @@ const REMEDIES_POOL = [
   'केराको बोटमा जल चढाउनुहोस् र गुरुजनको आशीर्वाद लिनुहोस्।'
 ];
 
-export function getLiveDailyRashifal(targetDate: Date, period: 'daily' | 'weekly' | 'monthly' | 'yearly' = 'daily', lang: Language = 'ne'): RashifalItem[] {
-  const panchang = getAstronomicalPanchang(targetDate);
-  const year = targetDate.getFullYear();
-  const month = targetDate.getMonth() + 1;
-  const day = targetDate.getDate();
-  const daySeed = year * 10000 + month * 100 + day;
+const WEEKDAY_SHORT_NE = ['आइत', 'सोम', 'मङ्गल', 'बुध', 'बिही', 'शुक्र', 'शनि'];
+const WEEKDAY_SHORT_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DIRECTIONS_NE = ['पूर्व', 'आग्नेय', 'दक्षिण', 'नैऋत्य', 'पश्चिम', 'वायव्य', 'उत्तर', 'ईशान'];
+const DIRECTIONS_EN = ['East', 'South-East', 'South', 'South-West', 'West', 'North-West', 'North', 'North-East'];
+const COLORS_POOL_EN = [
+  'Red', 'Pink', 'Green', 'White', 'Gold',
+  'Yellow', 'Blue', 'Saffron', 'Sky Blue', 'Maroon',
+  'Purple', 'Silver'
+];
+const REMEDIES_POOL_EN = [
+  'Recite Hanuman Chalisa and offer red fruit.',
+  'Chant Lakshmi mantra and offer white flowers.',
+  'Water the Tulsi plant and chant Om Bum Budhaya Namah.',
+  'Offer milk and water to Shiva Lingam while chanting Om Namah Shivaya.',
+  'Offer water arghya to the rising Sun in a copper vessel.',
+  'Offer Durva grass to Lord Ganesha for obstacle removal.',
+  'Light a ghee lamp at a Durga temple.',
+  'Water a Peepal tree and feed the needy.',
+  'Read Vishnu Sahasranama or chant the Guru mantra.',
+  'Light a sesame oil lamp before Lord Shani.',
+  'Donate clothes or food to those in need.',
+  'Water a banana plant and seek elders’ blessings.'
+];
+
+const CHANDRA_GOCHAR_NE: Record<number, {
+  gen: string; car: string; lov: string; hea: string; fin: string; rating: number; tone: 'good' | 'neutral' | 'caution';
+}> = {
+  1: { gen: 'जन्म राशिमै चन्द्रमा रहँदा मन प्रसन्न, आत्मविश्वास बलियो र व्यक्तिगत आकर्षण उच्च रहनेछ।', car: 'नयाँ थालनी र नेतृत्वदायी जिम्मेवारीमा सफलता मिल्नेछ।', lov: 'सम्बन्धमा मधुरता र परिवारसँग रमाइलो समय बित्नेछ।', hea: 'शारीरिक ऊर्जा र मानसिक स्फूर्ति राम्रो रहनेछ।', fin: 'खानपान वा व्यक्तिगत वस्तुमा खर्च भए पनि सन्तुलन कायम रहनेछ।', rating: 4, tone: 'good' },
+  2: { gen: 'द्वितीय भावमा चन्द्रमा हुँदा वाणीमा प्रभावकारिता बढ्नेछ, तर अनावश्यक विवाद र खर्चबाट जोगिनुहोला।', car: 'संवाद, परामर्श र लेखा सम्बन्धी काममा धैर्यपूर्वक अघि बढ्दा लाभ हुनेछ।', lov: 'परिवारसँग खुल्ला संवाद राख्नाले गलतफहमी हट्नेछ।', hea: 'आँखा र घाँटीको ख्याल राख्नुहोला; सात्विक भोजन लाभदायक हुनेछ।', fin: 'बचत जोगाउनुहोला; ठुलो लेनदेन आज टार्नु उचित हुनेछ।', rating: 3, tone: 'neutral' },
+  3: { gen: 'तृतीय भावको चन्द्रमाले साहस, पराक्रम र छोटो यात्राको शुभ योग बनाउनेछ। दाजुभाइ तथा सहकर्मीको साथ मिल्नेछ।', car: 'नयाँ सम्झौता, मार्केटिङ र सञ्चार सम्बन्धी काम छिट्टै अघि बढ्नेछन्।', lov: 'मित्र र प्रियजनबाट हौसला तथा सहयोग प्राप्त हुनेछ।', hea: 'शारीरिक स्फूर्ति उच्च रहनेछ; बिहानको हिँडाइ फलदायी हुनेछ।', fin: 'परिश्रमको प्रत्यक्ष आर्थिक प्रतिफल र नयाँ आय अवसर देखिनेछ।', rating: 5, tone: 'good' },
+  4: { gen: 'चतुर्थ भावको चन्द्रमाले मन अलि चञ्चल वा भावुक बनाउन सक्छ। घरायसी विषयमा शान्ति र धैर्य राख्नुहोला।', car: 'कार्यस्थलमा हतारमा निर्णय नलिनुहोला; नियमित काममा ध्यान केन्द्रित गर्नुहोस्।', lov: 'आमा वा घरपरिवारको स्वास्थ्य र सल्लाहमा ध्यान दिनुहोला।', hea: 'छाती वा निद्रा सम्बन्धी सामान्य कमजोरीबाट बच्न विश्राम आवश्यक छ।', fin: 'वाहन वा घरायसी मर्मतमा अचानक खर्च हुन सक्छ।', rating: 2, tone: 'caution' },
+  5: { gen: 'पञ्चम भावको चन्द्रमाले बुद्धि, सिर्जनशीलता र अध्ययनमा नयाँ उत्साह ल्याउनेछ।', car: 'शिक्षा, प्रविधि, कला र योजना निर्माणमा राम्रा विचार आउनेछन्।', lov: 'सन्तान तथा प्रेम सम्बन्धमा सकारात्मक संवाद र समझदारी बढ्नेछ।', hea: 'मनमा आनन्द रहनेछ; हल्का पेट सम्बन्धी खानपान सावधानी अपनाउनुहोला।', fin: 'मध्यम लाभको दिन छ; सोचविचार गरेर मात्र लगानी गर्नुहोला।', rating: 4, tone: 'neutral' },
+  6: { gen: 'छैटौं भावमा चन्द्रमा गोचर हुँदा प्रतिस्पर्धामा विजय, रोगशत्रुमाथि नियन्त्रण र रोकिएका काम पूरा हुनेछन्।', car: 'प्रशासनिक, कानुनी र प्राविधिक काममा विशेष प्रगति हुनेछ।', lov: 'अर्काको साना गल्तीलाई बेवास्ता गर्दा सम्बन्ध सुमधुर रहनेछ।', hea: 'पुराना स्वास्थ्य समस्यामा सुधार र शरीरमा नयाँ बल अनुभव हुनेछ।', fin: 'रोकिएको रकम असुली वा ऋण व्यवस्थापनमा सफलता मिल्नेछ।', rating: 5, tone: 'good' },
+  7: { gen: 'सप्तम भावको चन्द्रमाले साझेदारी, यात्रा र सामाजिक भेटघाटमा विशेष अनुकूलता ल्याउनेछ।', car: 'व्यापारिक साझेदारी, ग्राहक सेवा र कूटनीतिक भेटघाट फलदायी हुनेछन्।', lov: 'दाम्पत्य र प्रेम जीवनमा आत्मीयता, सम्मान र खुसी छाउनेछ।', hea: 'स्वास्थ्य सामान्य र मन उत्साहित रहनेछ।', fin: 'साझेदारी कारोबार वा दैनिक व्यापारबाट राम्रो आमदानी हुनेछ।', rating: 4, tone: 'good' },
+  8: { gen: 'अष्टम भावमा चन्द्रमा (अष्टम चन्द्र) रहँदा आज सावधानी, संयम र धीरजपूर्वक काम गर्नु सर्वाधिक उचित हुनेछ।', car: 'ठूला जोखिम, बहस र नयाँ सम्झौता आजको साटो भोलिका लागि सार्नुहोला।', lov: 'वाणीमा विनम्रता राख्नुहोला; घरपरिवारमा शान्त वातावरण बनाउनुहोला।', hea: 'थकान, चोटपटक वा तनावबाट जोगिनुहोला; यात्रामा सतर्क रहनुहोला।', fin: 'अनावश्यक खर्च वा आर्थिक जोखिमबाट पूर्ण रूपमा बच्नुहोला।', rating: 2, tone: 'caution' },
+  9: { gen: 'नवम भावको चन्द्रमाले भाग्यवृद्धि, धार्मिक आस्था र उच्च अध्ययनतर्फ मन आकर्षित गर्नेछ।', car: 'वरिष्ठजन र गुरुजनको मार्गदर्शनबाट महत्त्वपूर्ण काम बन्नेछन्।', lov: 'धार्मिक यात्रा वा पारिवारिक भेटघाटले सम्बन्ध अझ बलियो बन्नेछ।', hea: 'मानसिक शान्ति र शारीरिक सन्तुलन उत्तम रहनेछ।', fin: 'दीर्घकालीन योजना र वैदेशिक कारोबारबाट शुभ संकेत मिल्नेछ।', rating: 4, tone: 'neutral' },
+  10: { gen: 'दशम भावको चन्द्रमाले कर्मक्षेत्रमा मान-सम्मान, कार्यसिद्धि र नयाँ अवसर दिलाउनेछ।', car: 'जागिर, व्यवसाय र सरकारी काममा उच्च अधिकारीको विश्वास जितिनेछ।', lov: 'कामको व्यस्तताबीच परिवारका लागि पनि समय छुट्याउनुहोला।', hea: 'जोश र कार्यक्षमता उच्च रहनेछ।', fin: 'पेशागत उन्नतिसँगै आर्थिक स्रोतमा स्थायित्व आउनेछ।', rating: 5, tone: 'good' },
+  11: { gen: 'लाभस्थान (एकादश भाव) को चन्द्रमा आज सर्वाधिक शुभ छ। इच्छित काम सफल हुने र आयवृद्धि हुने दिन छ।', car: 'नयाँ योजना, समूहगत काम र व्यापारिक विस्तारमा उत्कृष्ट परिणाम मिल्नेछ।', lov: 'मित्रजन, दाजुभाइ र प्रियजनसँग खुसी साटासाट गर्ने अवसर मिल्नेछ।', hea: 'आरोग्य र मनोबल निकै राम्रो रहनेछ।', fin: 'धनलाभ, बक्यौता असुली वा अतिरिक्त आयको बलियो योग छ।', rating: 5, tone: 'good' },
+  12: { gen: 'व्ययस्थान (द्वादश भाव) को चन्द्रमाले आज खर्च, व्यस्तता वा निद्रामा कमी ल्याउन सक्छ। धैर्य राख्नुहोला।', car: 'विदेशी/अनलाइन काम ठिक रहे पनि स्थानीय काममा सावधानी अपनाउनुहोला।', lov: 'असमझदारी टार्न आज सानोतिनो विषयमा बहस नगर्नुहोस्।', hea: 'आँखा र खुट्टाको विश्राममा ध्यान दिनुहोला; पर्याप्त पानी पिउनुहोस्।', fin: 'योजनाबिना खर्च बढ्ने योग भएकाले बजेटमा कडाइ गर्नुहोला।', rating: 2, tone: 'caution' }
+};
+
+const CHANDRA_GOCHAR_EN: Record<number, {
+  gen: string; car: string; lov: string; hea: string; fin: string; rating: number; tone: 'good' | 'neutral' | 'caution';
+}> = {
+  1: { gen: 'Moon transits your sign, boosting confidence, emotional clarity, and personal charm today.', car: 'A strong day to initiate new tasks and step into leadership roles.', lov: 'Warmth, mutual affection, and pleasant family time prevail.', hea: 'Good physical stamina and cheerful mental energy.', fin: 'Personal spending stays manageable with steady inflow.', rating: 4, tone: 'good' },
+  2: { gen: 'Second-house Moon highlights speech and family finances; stay tactful and avoid impulse spending.', car: 'Patient communication helps accounting, advisory, and desk work.', lov: 'Calm, honest conversations dissolve minor family misunderstandings.', hea: 'Care for throat and eyes; prefer warm, simple meals.', fin: 'Protect savings and postpone large financial commitments.', rating: 3, tone: 'neutral' },
+  3: { gen: 'Third-house Moon energizes courage, networking, and productive short trips.', car: 'Fast progress in marketing, contracts, media, and teamwork.', lov: 'Encouragement and cooperation from siblings and close friends.', hea: 'High vitality; a brisk morning walk boosts mood.', fin: 'Direct rewards from active effort and fresh income leads.', rating: 5, tone: 'good' },
+  4: { gen: 'Fourth-house Moon may stir restlessness or domestic concerns. Move calmly and patiently.', car: 'Avoid rushed career choices; stick to steady routine work.', lov: 'Check in on elders and maintain peaceful home vibes.', hea: 'Prioritize proper sleep and avoid undue stress.', fin: 'Unexpected household or vehicle maintenance costs possible.', rating: 2, tone: 'caution' },
+  5: { gen: 'Fifth-house Moon sharpens creativity, learning, and intuitive decision-making.', car: 'Fresh ideas shine in education, technology, arts, and planning.', lov: 'Supportive moments with children or romantic partners.', hea: 'Cheerful outlook; keep meals light for good digestion.', fin: 'Moderate gains; evaluate risks carefully before investing.', rating: 4, tone: 'neutral' },
+  6: { gen: 'Sixth-house Moon grants victory over obstacles, smooth execution, and strong competitive edge.', car: 'Breakthroughs in legal, administrative, and technical duties.', lov: 'Letting go of minor irritations preserves harmony.', hea: 'Noticeable recovery and improved bodily resilience.', fin: 'Good day for debt management and recovering pending dues.', rating: 5, tone: 'good' },
+  7: { gen: 'Seventh-house Moon favors partnerships, public interactions, and short journeys.', car: 'Productive meetings, client negotiations, and joint ventures.', lov: 'Deep harmony, mutual respect, and romance in close bonds.', hea: 'Balanced health and upbeat spirits throughout the day.', fin: 'Steady returns from daily trade and collaborative deals.', rating: 4, tone: 'good' },
+  8: { gen: 'Eighth-house Moon (Ashtama Chandra) calls for patience, caution, and low-risk choices today.', car: 'Defer major launches, disputes, or big agreements for another day.', lov: 'Keep tone gentle to preserve calm at home.', hea: 'Rest well, guard against fatigue, and travel carefully.', fin: 'Avoid speculative bets and unplanned expenses.', rating: 2, tone: 'caution' },
+  9: { gen: 'Ninth-house Moon opens fortune, higher learning, and spiritual serenity.', car: 'Guidance from mentors or seniors unlocks key tasks.', lov: 'Spiritual outings or family discussions strengthen trust.', hea: 'Stable wellness and calm mental focus.', fin: 'Positive signs for long-term plans and overseas contacts.', rating: 4, tone: 'neutral' },
+  10: { gen: 'Tenth-house Moon elevates career recognition, authority, and accomplishment.', car: 'Trust from superiors and solid momentum in professional goals.', lov: 'Balance busy work hours with quality time for loved ones.', hea: 'Strong drive and productive energy levels.', fin: 'Career stability reinforces consistent financial security.', rating: 5, tone: 'good' },
+  11: { gen: 'Eleventh-house Moon is the peak transit of the cycle—expect gains, fulfillment, and cheer.', car: 'Excellent results in teamwork, new proposals, and business expansion.', lov: 'Joyful moments shared with friends and loved ones.', hea: 'Optimal vitality and high optimism.', fin: 'Strong probability of bonuses, recovery, or extra profit.', rating: 5, tone: 'good' },
+  12: { gen: 'Twelfth-house Moon raises expenses and fatigue. Pace yourself and keep plans simple.', car: 'Foreign or remote tasks fare well; double-check local details.', lov: 'Steer clear of petty arguments to protect peace of mind.', hea: 'Rest your eyes and feet; maintain steady hydration.', fin: 'Watch unbudgeted spending carefully today.', rating: 2, tone: 'caution' }
+};
+
+function getPlanetaryRashiIndices(date: Date): Record<string, number> {
+  const utcDate = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), 6, 0, 0));
+  const jd = calculateJulianDay(utcDate);
+  const ayanamsa = calculateLahiriAyanamsa(jd);
+  const planets = calculatePlanetaryPositions(utcDate, ayanamsa, 0, 'true');
+  const map: Record<string, number> = {};
+  planets.forEach((p) => {
+    map[p.id] = p.rashiIndex;
+  });
+  return map;
+}
+
+const houseFromRashi = (rashiIdx: number, planetRashiIdx: number): number =>
+  ((planetRashiIdx - rashiIdx + 12) % 12) + 1;
+
+const isGoodMoonHouse = (h: number) => [1, 3, 6, 7, 10, 11].includes(h);
+const isCautionMoonHouse = (h: number) => [4, 8, 12].includes(h);
+
+const BS_MONTH_THEMES_NE = [
+  'नयाँ ऊर्जा र संकल्प', 'धन संचय र स्थिरता', 'सञ्चार र पराक्रम', 'पारिवारिक र भावुक सन्तुलन',
+  'नेतृत्व र आत्मबल', 'कार्यदक्षता र व्यवस्थापन', 'साझेदारी र संतुलन', 'गूढ अध्ययन र परिवर्तन',
+  'भाग्य र उच्च लक्ष्य', 'कर्म र प्रतिष्ठा', 'आय र सामाजिक विस्तार', 'सेवा र आत्मचिन्तन'
+];
+const BS_MONTH_THEMES_EN = [
+  'fresh starts and resolve', 'financial steadiness', 'communication and effort', 'domestic balance',
+  'leadership and courage', 'discipline and precision', 'partnerships and diplomacy', 'research and renewal',
+  'fortune and higher goals', 'career and reputation', 'gains and networking', 'reflection and service'
+];
+
+export function getLiveDailyRashifal(
+  targetDate: Date,
+  period: 'daily' | 'weekly' | 'monthly' | 'yearly' = 'daily',
+  lang: Language = 'ne'
+): RashifalItem[] {
+  const safeDate = Number.isNaN(targetDate.getTime()) ? new Date() : targetDate;
+  const panchang = getAstronomicalPanchang(safeDate);
+  const bsNow = convertADToBS(safeDate.getFullYear(), safeDate.getMonth() + 1, safeDate.getDate());
+  const isEn = lang === 'en';
+  const toNep = (v: number | string) =>
+    String(v).replace(/\d/g, (d) => ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'][Number(d)]);
+
+  const bsMonthNe = NEPALI_MONTHS_NE[bsNow.month - 1] || panchang.bsMonthName;
+  const bsMonthEn = NEPALI_MONTHS_EN[bsNow.month - 1] || '';
+
+  // Precompute planetary transits OUTSIDE the 12-Rashi loop for high speed
+  const todayPlanets = getPlanetaryRashiIndices(safeDate);
+
+  // Weekly 7-day Sunday -> Saturday Moon transits
+  const weekStart = new Date(safeDate.getFullYear(), safeDate.getMonth(), safeDate.getDate() - safeDate.getDay());
+  const weekDays = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + i);
+    return {
+      date: d,
+      bs: convertADToBS(d.getFullYear(), d.getMonth() + 1, d.getDate()),
+      planets: getPlanetaryRashiIndices(d),
+      shortNe: WEEKDAY_SHORT_NE[i],
+      shortEn: WEEKDAY_SHORT_EN[i],
+    };
+  });
+  const weekEnd = weekDays[6];
+  const weekMidPlanets = weekDays[3].planets;
+  const weekRangeNe = `${NEPALI_MONTHS_NE[weekDays[0].bs.month - 1]} ${toNep(weekDays[0].bs.day)} – ${NEPALI_MONTHS_NE[weekEnd.bs.month - 1]} ${toNep(weekEnd.bs.day)}, ${toNep(weekEnd.bs.year)}`;
+  const weekRangeEn = `${weekDays[0].date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – ${weekEnd.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
+
+  // Monthly mid-month & two-half transits for the actual selected BS month
+  const daysInBsMonth = getDaysInBSMonth(bsNow.year, bsNow.month);
+  const mStartAD = convertBSToAD(bsNow.year, bsNow.month, 1);
+  const mMidAD = convertBSToAD(bsNow.year, bsNow.month, Math.min(15, daysInBsMonth));
+  const mEndAD = convertBSToAD(bsNow.year, bsNow.month, daysInBsMonth);
+  const mStartPlanets = getPlanetaryRashiIndices(new Date(mStartAD.year, mStartAD.month - 1, mStartAD.day));
+  const mMidPlanets = getPlanetaryRashiIndices(new Date(mMidAD.year, mMidAD.month - 1, mMidAD.day));
+  const mEndPlanets = getPlanetaryRashiIndices(new Date(mEndAD.year, mEndAD.month - 1, mEndAD.day));
+
+  // Yearly 3-trimester transits for the ACTUAL selected BS year (वैशाख, भदौ, पुस)
+  const yT1AD = convertBSToAD(bsNow.year, 1, 15);
+  const yT2AD = convertBSToAD(bsNow.year, 5, 15);
+  const yT3AD = convertBSToAD(bsNow.year, 9, 15);
+  const yT1Planets = getPlanetaryRashiIndices(new Date(yT1AD.year, yT1AD.month - 1, yT1AD.day));
+  const yT2Planets = getPlanetaryRashiIndices(new Date(yT2AD.year, yT2AD.month - 1, yT2AD.day));
+  const yT3Planets = getPlanetaryRashiIndices(new Date(yT3AD.year, yT3AD.month - 1, yT3AD.day));
+
+  const daySeed = safeDate.getFullYear() * 10000 + (safeDate.getMonth() + 1) * 100 + safeDate.getDate();
+  const weekSeed = weekDays[0].bs.year * 1000 + weekDays[0].bs.month * 37 + weekDays[0].bs.day;
+  const monthSeed = bsNow.year * 100 + bsNow.month;
+  const yearSeed = bsNow.year;
 
   return RASHI_SPECS.map((spec, idx) => {
-    // Check if we have dedicated static forecasts for weekly/monthly/yearly
     const dedicatedForecast = ALL_RASHI_FORECASTS.find(
-      f => f.rashi === spec.rashi || f.englishName.toLowerCase() === spec.englishName.toLowerCase()
+      (f) => f.rashi === spec.rashi || f.englishName.toLowerCase() === spec.englishName.toLowerCase()
     );
 
-    // Deterministic seed for each sign and period for daily dynamic calculations
-    const periodMultiplier = period === 'weekly' ? 100 : period === 'monthly' ? 300 : period === 'yearly' ? 700 : 0;
-    const signSeed = daySeed + (idx * 37) + periodMultiplier;
-    const luckyNumber = ((signSeed % 9) + 1);
-    const colorIdx = (signSeed + idx) % COLORS_POOL.length;
-    const luckyColor = COLORS_POOL[colorIdx];
-    const rating = 3 + (signSeed % 3); // 3, 4, or 5 stars
+    const signNe = (rIdx: number) => RASHI_NAMES[((rIdx % 12) + 12) % 12]?.ne || '';
+    const signEn = (rIdx: number) => RASHI_NAMES[((rIdx % 12) + 12) % 12]?.en || '';
 
-    const dateHeaderNe = `${panchang.bsDateStr} (${panchang.dayNameNe})`;
-    const dateHeaderEn = `${panchang.englishDate} (${panchang.dayNameEn})`;
+    // ---------------------------------------------------------
+    // 1. DAILY (दैनिक राशिफल — आजको वास्तविक चन्द्र गोचर आधारित)
+    // ---------------------------------------------------------
+    if (period === 'daily') {
+      const moonRashi = todayPlanets.moon ?? 0;
+      const sunRashi = todayPlanets.sun ?? 0;
+      const moonHouse = houseFromRashi(idx, moonRashi);
+      const sunHouse = houseFromRashi(idx, sunRashi);
+      const g = isEn ? CHANDRA_GOCHAR_EN[moonHouse] : CHANDRA_GOCHAR_NE[moonHouse];
+      const seed = daySeed + idx * 17 + moonHouse * 13;
+      const colorIdx = seed % COLORS_POOL.length;
+      const dirIdx = (seed + moonHouse) % DIRECTIONS_NE.length;
+      const luckyNumber = (seed % 9) + 1;
+      const luckyColor = isEn ? COLORS_POOL_EN[colorIdx] : COLORS_POOL[colorIdx];
+      const luckyDirection = isEn ? DIRECTIONS_EN[dirIdx] : DIRECTIONS_NE[dirIdx];
+      const remedyIdx = (safeDate.getDay() + idx + moonHouse) % REMEDIES_POOL.length;
+      const dateHeaderNe = `${panchang.bsDateStr} (${panchang.dayNameNe})`;
+      const dateHeaderEn = `${panchang.englishDate} (${panchang.dayNameEn})`;
 
-    let generalPred = '';
-    let careerPred = '';
-    let lovePred = '';
-    let healthPred = '';
-    let financePred = '';
-    let remedy = REMEDIES_POOL[idx % REMEDIES_POOL.length];
-    let finalLuckyNum = luckyNumber;
-    let finalLuckyCol = luckyColor;
-    let finalRating = rating;
+      const chandraBalNe = isGoodMoonHouse(moonHouse)
+        ? `उत्तम (भाव ${toNep(moonHouse)})`
+        : isCautionMoonHouse(moonHouse)
+        ? `सचेत (भाव ${toNep(moonHouse)})`
+        : `मध्यम (भाव ${toNep(moonHouse)})`;
+      const chandraBalEn = isGoodMoonHouse(moonHouse)
+        ? `Strong (H${moonHouse})`
+        : isCautionMoonHouse(moonHouse)
+        ? `Cautious (H${moonHouse})`
+        : `Balanced (H${moonHouse})`;
 
-    if (period === 'weekly' && dedicatedForecast) {
-      // Distinct, authentic weekly forecast per zodiac sign
-      const w = dedicatedForecast.weekly;
-      generalPred = lang === 'en' ? w.predictionEn : w.predictionNe;
-      careerPred = lang === 'en' ? w.careerEn : w.careerNe;
-      lovePred = lang === 'en' ? w.loveEn : w.loveNe;
-      healthPred = lang === 'en' ? w.healthEn : w.healthNe;
-      financePred = lang === 'en' ? w.financeEn : w.financeNe;
-      remedy = lang === 'en' ? w.remedyEn : w.remedyNe;
-      finalLuckyNum = w.luckyNumber;
-      finalLuckyCol = lang === 'en' ? w.luckyColorEn : w.luckyColorNe;
-      finalRating = w.rating;
-    } else if (period === 'monthly' && dedicatedForecast) {
-      // Distinct, authentic monthly forecast per zodiac sign
-      const m = dedicatedForecast.monthly;
-      generalPred = lang === 'en' ? m.predictionEn : m.predictionNe;
-      careerPred = lang === 'en' ? m.careerEn : m.careerNe;
-      lovePred = lang === 'en' ? m.loveEn : m.loveNe;
-      healthPred = lang === 'en' ? m.healthEn : m.healthNe;
-      financePred = lang === 'en' ? m.financeEn : m.financeNe;
-      remedy = lang === 'en' ? m.remedyEn : m.remedyNe;
-      finalLuckyNum = m.luckyNumber;
-      finalLuckyCol = lang === 'en' ? m.luckyColorEn : m.luckyColorNe;
-      finalRating = m.rating;
-    } else if (period === 'yearly' && dedicatedForecast) {
-      // Distinct, authentic yearly forecast per zodiac sign
-      const y = dedicatedForecast.yearly;
-      generalPred = lang === 'en' ? y.predictionEn : y.predictionNe;
-      careerPred = lang === 'en' ? y.careerEn : y.careerNe;
-      lovePred = lang === 'en' ? y.loveEn : y.loveNe;
-      healthPred = lang === 'en' ? y.healthEn : y.healthNe;
-      financePred = lang === 'en' ? y.financeEn : y.financeNe;
-      remedy = lang === 'en' ? y.remedyEn : y.remedyNe;
-      finalLuckyNum = y.luckyNumber;
-      finalLuckyCol = lang === 'en' ? y.luckyColorEn : y.luckyColorNe;
-      finalRating = y.rating;
-    } else {
-      // Daily: Sign-specific customized dynamic forecast
-      const dailySignVariationsNe = [
-        // 0. मेष (Aries - Mars)
-        {
-          gen: `आज ${dateHeaderNe} मा राशिस्वामी मङ्गलको अनुकूल दृष्टिले साहस र पराक्रम बढ्नेछ। रोकिएका प्रशासनिक काम सम्पादन हुनेछन्।`,
-          car: 'नयाँ परियोजना वा लगानी थाल्न शुभ समय छ। सहकर्मीको पूर्ण सहयोग मिल्नेछ।',
-          lov: 'दाम्पत्य जीवनमा समर्पण र आत्मीयता छाउनेछ। प्रियजनसँग रमाइलो संवाद हुनेछ।',
-          hea: 'शारीरिक उर्जा उच्च रहनेछ। बिहान सूर्य नमस्कार गर्दा मानसिक ताजगी मिल्नेछ।',
-          fin: 'अचानक आर्थिक लाभ वा अड्किएको धन फिर्ता हुने सम्भावना छ।'
-        },
-        // 1. वृष (Taurus - Venus)
-        {
-          gen: `आज ${dateHeaderNe} मा राशिस्वामी शुक्रको शुभ प्रभावले भौतिक सुख र सौन्दर्यप्रति रुचि बढ्नेछ। पारिवारिक भेटघाट र मिष्ठान्न भोजनको योग छ।`,
-          car: 'कला, बैंकिङ, डिजाइन र सञ्चार सम्बन्धी काममा ठूलो सफलता मिल्नेछ।',
-          lov: 'सम्बन्धमा मधुरता र विश्वास बढ्नेछ। नयाँ प्रेम प्रस्ताव आउन सक्छ।',
-          hea: 'खानपानमा ध्यान दिनुहोला। चिसो पेयबाट जोगिनु उपयुक्त हुनेछ।',
-          fin: 'आम्दानीका नयाँ स्रोत पहिचान हुनेछन्। बचत वृद्धि हुने शुभ दिन छ।'
-        },
-        // 2. मिथुन (Gemini - Mercury)
-        {
-          gen: `आज ${dateHeaderNe} मा राशिस्वामी बुधको शुभ प्रभावले बौद्धिक चातुर्य र सञ्चार कलाले सबैको मन जित्न सकिनेछ।`,
-          car: 'सूचना प्रविधि, अध्ययन, लेखन र व्यापारमा नयाँ उचाइ हासिल हुनेछ।',
-          lov: 'मित्रता प्रेममा बदलिने सम्भावना छ। जीवनसाथीसँग रमाइलो यात्रा हुनेछ।',
-          hea: 'मानसिक स्फूर्ति रहनेछ। आँखाको विश्रामका लागि स्क्रिन समय सन्तुलित राख्नुहोला।',
-          fin: 'व्यापारमा राम्रो मुनाफा हुनेछ। अनलाइन वा शेयर कारोबारबाट लाभ मिल्नेछ।'
-        },
-        // 3. कर्कट (Cancer - Moon)
-        {
-          gen: `आज ${dateHeaderNe} मा राशिस्वामी चन्द्रमाको गतिशीलताले मनमा शान्ति, आन्तरिक सन्तोष र आध्यात्मिक ऊर्जा रहनेछ।`,
-          car: 'शिक्षा, खाद्यन्न, होटल र सार्वजनिक सेवामा कार्यरत व्यक्तिहरूलाई उच्च सफलता मिल्नेछ।',
-          lov: 'पारिवारिक सुख र आत्मीयता प्राप्त हुनेछ। जीवनसाथीको स्नेह मिल्नेछ।',
-          hea: 'मौसमी रुघाखोकीबाट बच्न तातो झोलिलो खानेकुरा लाभदायक हुनेछ।',
-          fin: 'घरायसी सुखसुविधामा खर्च भए पनि आम्दानीको नियमित प्रवाह सन्तोषजनक रहनेछ।'
-        },
-        // 4. सिंह (Leo - Sun)
-        {
-          gen: `आज ${dateHeaderNe} मा राशिस्वामी सूर्यदेवको प्रभावले मान-सम्मान, नेतृत्वदायी भूमिका र प्रशासनिक काममा सफलता मिल्नेछ।`,
-          car: 'सरकारी तथा उच्च अधिकारीसँगको भेटघाट फलदायी हुनेछ। निर्णय क्षमताको प्रशंसा हुनेछ।',
-          lov: 'सम्बन्धमा मर्यादा र स्पष्टता रहनेछ। परिवारको सल्लाह फलदायी हुनेछ।',
-          hea: 'आत्मबल उच्च रहनेछ। नियमित व्यायाम र प्राणायामले ऊर्जा दोब्बर बनाउनेछ।',
-          fin: 'व्यापारिक कारोबार वृद्धि हुनेछ। नयाँ सम्झौताबाट दीर्घकालीन लाभ मिल्नेछ।'
-        },
-        // 5. कन्या (Virgo - Mercury)
-        {
-          gen: `आज ${dateHeaderNe} मा वित्तीय व्यवस्थापन र कार्यदक्षतामा वृद्धि हुनेछ। रोकिएका व्यावहारिक कामहरू सुचारु हुनेछन्।`,
-          car: 'लेखा, विश्लेषण, कानुनी मामिला र अनुसन्धानमा अग्रता मिल्नेछ।',
-          lov: 'पारिवारिक दायित्व पूरा गर्दा आत्मसन्तुष्टि मिल्नेछ। आफन्तको सहयोग रहनेछ।',
-          hea: 'पाचन प्रणालीको ख्याल राख्नुहोला। हरियो सागपात र स्वच्छ जल सेवन गर्नुहोला।',
-          fin: 'बचत र लगानी योजनाहरू सफल हुनेछन्। पुराना ऋण असुली हुने योग छ।'
-        },
-        // 6. तुला (Libra - Venus)
-        {
-          gen: `आज ${dateHeaderNe} मा व्यक्तित्व विकास र साझेदारी कार्यमा सफलता मिल्नेछ। सामाजिक मान-प्रतिष्ठा अभिवृद्धि हुनेछ।`,
-          car: 'साझेदारी व्यापार, फेसन र कूटनीतिक कार्यमा अभूतपूर्व लाभ मिल्नेछ।',
-          lov: 'दाम्पत्य जीवनमा प्रगाढ प्रेम र रोमान्स छाउनेछ। सम्बन्ध सुमधुर रहनेछ।',
-          hea: 'पर्याप्त पानी पिउनुहोला र दिनचर्यालाई अनुशासित राख्नुहोला।',
-          fin: 'आर्थिक अवस्था सन्तोषजनक रहनेछ। भौतिक साधन खरिदमा खर्च हुन सक्छ।'
-        },
-        // 7. वृश्चिक (Scorpio - Mars)
-        {
-          gen: `आज ${dateHeaderNe} मा गूढ ज्ञान, अनुसन्धान र प्राविधिक काममा ठूलो प्रगति हुनेछ। पराक्रमले कठिन काम सहजै बन्नेछन्।`,
-          car: 'इन्जिनियरिङ, चिकित्सा, सुरक्षा र खोजमूलक काममा विजय मिल्नेछ।',
-          lov: 'सम्बन्धमा निष्ठा र गहिरो समझदारी रहनेछ। खुला हृदयले संवाद गर्नुहोला।',
-          hea: 'शारीरिक स्फूर्ति उच्च रहनेछ। नियमित कसरत फलदायी हुनेछ।',
-          fin: 'अचानक धनलाभ वा पुर्ख्यौली सम्पत्तिबाट लाभ हुने सम्भावना छ।'
-        },
-        // 8. धनु (Sagittarius - Jupiter)
-        {
-          gen: `आज ${dateHeaderNe} मा राशिस्वामी बृहस्पतिको अनुकूलताले भाग्यवृद्धि, उच्च अध्ययन र आध्यात्मिक आनन्द प्राप्त हुनेछ।`,
-          car: 'शिक्षण, परामर्श, न्याय र कूटनीतिमा नयाँ उचाइ हासिल हुनेछ।',
-          lov: 'पारिवारिक सम्बन्धमा सुख-शान्ति छाउनेछ। मित्रजनको स्नेह मिल्नेछ।',
-          hea: 'आरोग्य राम्रो रहनेछ। सात्विक खानपानले मनमा शान्ति दिलाउनेछ।',
-          fin: 'आम्दानीका नयाँ बाटा खुल्नेछन्। दीर्घकालीन लगानी फलदायी हुनेछ।'
-        },
-        // 9. मकर (Capricorn - Saturn)
-        {
-          gen: `आज ${dateHeaderNe} मा कर्मयोग, धैर्य र मिहिनेतको उच्च मूल्याङ्कन हुनेछ। उद्योग र प्रशासनिक क्षेत्रमा प्रगति हुनेछ।`,
-          car: 'सार्वजनिक प्रशासन, निर्माण र प्राविधिक काममा वरिष्ठको विश्वास जितिनेछ।',
-          lov: 'पारिवारिक जिम्मेवारी कुशलतापूर्वक पूरा हुनेछ। जीवनसाथीको साथ मिल्नेछ।',
-          hea: 'जोर्नी र ढाडको ख्याल राख्नुहोला। हल्का स्ट्रेचिङ फलदायी हुनेछ।',
-          fin: 'स्थिर सम्पत्ति जोडिने वा पुराना लगानीबाट प्रतिफल मिल्ने समय छ।'
-        },
-        // 10. कुम्भ (Aquarius - Saturn)
-        {
-          gen: `आज ${dateHeaderNe} मा नवप्रवर्तन, सामाजिक कार्य र भाग्यवृद्धिको शुभ योग छ। साथीभाइको पूर्ण साथ रहनेछ।`,
-          car: 'सफ्टवेयर, अनुसन्धान, मिडिया र प्राविधिक स्टार्टअपमा सफलता मिल्नेछ।',
-          lov: 'सम्बन्धमा नयाँ उल्लास रहनेछ। प्रियजनसँग विचारको सामञ्जस्य हुनेछ।',
-          hea: 'मानसिक ताजगी र ऊर्जा उच्च रहनेछ। बिहान हिँड्ने बानीले लाभ दिनेछ।',
-          fin: 'सामूहिक लगानी तथा नयाँ योजनाबाट राम्रो आर्थिक मुनाफा मिल्नेछ।'
-        },
-        // 11. मीन (Pisces - Jupiter)
-        {
-          gen: `आज ${dateHeaderNe} मा राशिस्वामी गुरुको कृपाले आध्यात्मिक जागरण, परोपकार र वैदेशिक कार्यमा सफलता मिल्नेछ।`,
-          car: 'अध्यापन, परामर्श, स्वास्थ्य र परोपकारी संस्थामा नयाँ उचाइ हासिल हुनेछ।',
-          lov: 'सम्बन्धमा समर्पण, विश्वास र मधुरता छाउनेछ। हार्दिक सहयोग पाइनेछ।',
-          hea: 'ध्यान र शान्त वातावरणले शारीरिक तथा मानसिक आरोग्य बढाउनेछ।',
-          fin: 'आर्थिक स्थिति सुदृढ रहनेछ। धार्मिक कार्यमा खर्च भए पनि आम्दानी वृद्धि हुनेछ।'
-        }
-      ];
+      const morningTone: 'good' | 'neutral' | 'caution' = g.tone === 'caution' ? 'caution' : 'good';
+      const afternoonTone: 'good' | 'neutral' | 'caution' = g.tone;
+      const eveningTone: 'good' | 'neutral' | 'caution' = g.tone === 'good' ? 'good' : 'neutral';
 
-      const signVar = dailySignVariationsNe[idx % dailySignVariationsNe.length];
-      generalPred = signVar.gen;
-      careerPred = signVar.car;
-      lovePred = signVar.lov;
-      healthPred = signVar.hea;
-      financePred = signVar.fin;
-
-      if (lang === 'en') {
-        generalPred = `On ${dateHeaderEn}, favorable planetary transits bring smooth progress in ongoing tasks and positive vitality for ${spec.englishName}.`;
-        careerPred = `Great prospects for career advancement, professional leadership, and fruitful agreements.`;
-        lovePred = `Harmonious emotional understanding, mutual respect, and warm family bonding.`;
-        healthPred = `High vitality and good health through balanced routine and mindfulness.`;
-        financePred = `Positive financial returns, improved savings, and potential recovery of delayed funds.`;
-      }
+      return {
+        rashi: spec.rashi,
+        englishName: spec.englishName,
+        symbol: spec.symbol,
+        period: 'daily',
+        prediction: isEn
+          ? `${dateHeaderEn}: Moon in ${signEn(moonRashi)} (${moonHouse}${moonHouse === 1 ? 'st' : moonHouse === 2 ? 'nd' : moonHouse === 3 ? 'rd' : 'th'} house) for ${spec.englishName}. ${g.gen}`
+          : `आज ${dateHeaderNe} मा चन्द्रमा ${signNe(moonRashi)} (${toNep(moonHouse)} औं भाव) मा छन्। ${g.gen}`,
+        career: g.car,
+        love: g.lov,
+        health: g.hea,
+        finance: g.fin,
+        luckyNumber,
+        luckyColor,
+        luckyDirection,
+        rating: g.rating,
+        remedy: isEn
+          ? `${REMEDIES_POOL_EN[remedyIdx]} (Moon H${moonHouse} • ${panchang.dayNameEn})`
+          : `${REMEDIES_POOL[remedyIdx]} (चन्द्र भाव ${toNep(moonHouse)} • ${panchang.dayNameNe})`,
+        periodLabel: isEn ? `Daily • ${dateHeaderEn}` : `दैनिक • ${dateHeaderNe}`,
+        transitSummary: isEn
+          ? `Moon in ${signEn(moonRashi)} (H${moonHouse}) • Sun in ${signEn(sunRashi)} (H${sunHouse}) • ${panchang.tithi}`
+          : `चन्द्रमा: ${signNe(moonRashi)} (${toNep(moonHouse)} भाव) • सूर्य: ${signNe(sunRashi)} (${toNep(sunHouse)} भाव) • ${panchang.tithi}`,
+        focusLabel: isEn ? 'Moon Strength' : 'आजको चन्द्र बल',
+        focusHighlight: isEn ? chandraBalEn : chandraBalNe,
+        cautionNote: isEn
+          ? `Avoid starting major tasks during Rahu Kaal (${panchang.rahuKaal}).`
+          : `राहु काल (${panchang.rahuKaal}) मा महत्त्वपूर्ण नयाँ कार्य थालनी नगर्नुहोला।`,
+        timeline: isEn
+          ? [
+              { label: 'Morning', detail: `Nakshatra ${panchang.nakshatra} supports focused planning and routine start.`, tone: morningTone },
+              { label: 'Afternoon', detail: g.car, tone: afternoonTone },
+              { label: 'Evening', detail: g.lov, tone: eveningTone },
+            ]
+          : [
+              { label: 'बिहान (Morning)', detail: `${panchang.nakshatra} नक्षत्रको प्रभावले योजना र पूजापाठका लागि समय अनुकूल छ।`, tone: morningTone },
+              { label: 'दिउँसो (Afternoon)', detail: g.car, tone: afternoonTone },
+              { label: 'साँझ (Evening)', detail: g.lov, tone: eveningTone },
+            ],
+      };
     }
+
+    // ---------------------------------------------------------
+    // 2. WEEKLY (साप्ताहिक राशिफल — आइत–शनि ७ दिनको चन्द्र र सूर्य/मङ्गल/बुध/शुक्र गोचर)
+    // ---------------------------------------------------------
+    if (period === 'weekly') {
+      const peakDaysNe: string[] = [];
+      const peakDaysEn: string[] = [];
+      const cautionDaysNe: string[] = [];
+      const cautionDaysEn: string[] = [];
+
+      weekDays.forEach((wd) => {
+        const mh = houseFromRashi(idx, wd.planets.moon ?? 0);
+        if (isGoodMoonHouse(mh)) {
+          peakDaysNe.push(wd.shortNe);
+          peakDaysEn.push(wd.shortEn);
+        } else if (isCautionMoonHouse(mh)) {
+          cautionDaysNe.push(wd.shortNe);
+          cautionDaysEn.push(wd.shortEn);
+        }
+      });
+
+      const sunH = houseFromRashi(idx, weekMidPlanets.sun ?? 0);
+      const marsH = houseFromRashi(idx, weekMidPlanets.mars ?? 0);
+      const mercH = houseFromRashi(idx, weekMidPlanets.mercury ?? 0);
+      const venusH = houseFromRashi(idx, weekMidPlanets.venus ?? 0);
+
+      const startMoonSign = weekDays[0].planets.moon ?? 0;
+      const midMoonSign = weekDays[3].planets.moon ?? 0;
+      const endMoonSign = weekDays[6].planets.moon ?? 0;
+
+      const w = dedicatedForecast?.weekly;
+      const basePred = w ? (isEn ? w.predictionEn : w.predictionNe) : '';
+      const seed = weekSeed + idx * 29 + sunH * 11 + marsH * 7;
+      const luckyNumber = (seed % 9) + 1;
+      const luckyColor = isEn ? COLORS_POOL_EN[(seed + 3) % COLORS_POOL_EN.length] : COLORS_POOL[(seed + 3) % COLORS_POOL.length];
+      const luckyDirection = isEn ? DIRECTIONS_EN[(seed + 2) % DIRECTIONS_EN.length] : DIRECTIONS_NE[(seed + 2) % DIRECTIONS_NE.length];
+      const rating = Math.max(2, Math.min(5, 2 + Math.round((peakDaysNe.length / 4) * 3)));
+
+      const earlyTone: 'good' | 'neutral' | 'caution' = isGoodMoonHouse(houseFromRashi(idx, startMoonSign)) ? 'good' : isCautionMoonHouse(houseFromRashi(idx, startMoonSign)) ? 'caution' : 'neutral';
+      const midTone: 'good' | 'neutral' | 'caution' = isGoodMoonHouse(houseFromRashi(idx, midMoonSign)) ? 'good' : isCautionMoonHouse(houseFromRashi(idx, midMoonSign)) ? 'caution' : 'neutral';
+      const endTone: 'good' | 'neutral' | 'caution' = isGoodMoonHouse(houseFromRashi(idx, endMoonSign)) ? 'good' : isCautionMoonHouse(houseFromRashi(idx, endMoonSign)) ? 'caution' : 'neutral';
+
+      return {
+        rashi: spec.rashi,
+        englishName: spec.englishName,
+        symbol: spec.symbol,
+        period: 'weekly',
+        prediction: isEn
+          ? `Week of ${weekRangeEn}: For ${spec.englishName}, Sun transits H${sunH}, Mars H${marsH}, and Venus H${venusH}. Best days are ${peakDaysEn.slice(0, 3).join(', ') || 'mid-week'}. ${basePred}`
+          : `साप्ताहिक अवधि (${weekRangeNe}) मा सूर्य ${toNep(sunH)} भाव, मङ्गल ${toNep(marsH)} भाव र शुक्र ${toNep(venusH)} भावमा छन्। शुभ दिन: ${peakDaysNe.slice(0, 3).join(', ') || 'बुध/बिही'}। ${basePred}`,
+        career: w
+          ? (isEn ? `${w.careerEn} Focus key meetings around ${peakDaysEn[0] || 'Wednesday'}.` : `${w.careerNe} महत्त्वपूर्ण बैठक र निर्णय ${peakDaysNe[0] || 'बुध'}बारतिर पार्नु उत्तम हुन्छ।`)
+          : (isEn ? `Steady career traction led by Mars in H${marsH}.` : `मङ्गलको ${toNep(marsH)} भाव गोचरले कार्यक्षेत्रमा सक्रियता बढाउनेछ।`),
+        love: w
+          ? (isEn ? `${w.loveEn} Venus in H${venusH} colors relationships this week.` : `${w.loveNe} (शुक्र गोचर: ${toNep(venusH)} भाव)`)
+          : (isEn ? `Venus in H${venusH} shapes harmony this week.` : `शुक्रको ${toNep(venusH)} भाव गोचरले सम्बन्धमा सन्तुलन ल्याउनेछ।`),
+        health: w ? (isEn ? w.healthEn : w.healthNe) : (isEn ? 'Pace your energy across mid-week transitions.' : 'साताको मध्यतिर विश्राम र खानपानमा सन्तुलन राख्नुहोला।'),
+        finance: w
+          ? (isEn ? `${w.financeEn} (Mercury H${mercH})` : `${w.financeNe} (बुध गोचर: ${toNep(mercH)} भाव)`)
+          : (isEn ? `Mercury in H${mercH} guides trade and spending.` : `बुधको ${toNep(mercH)} भाव स्थिति अनुसार कारोबार गर्नुहोला।`),
+        luckyNumber,
+        luckyColor,
+        luckyDirection,
+        rating,
+        remedy: w
+          ? (isEn ? `Weekly Remedy: ${w.remedyEn}` : `साप्ताहिक उपाय: ${w.remedyNe}`)
+          : (isEn ? REMEDIES_POOL_EN[(idx + 4) % REMEDIES_POOL_EN.length] : REMEDIES_POOL[(idx + 4) % REMEDIES_POOL.length]),
+        periodLabel: isEn ? `Weekly • ${weekRangeEn}` : `साप्ताहिक • ${weekRangeNe}`,
+        transitSummary: isEn
+          ? `Sun H${sunH} • Mars H${marsH} • Mercury H${mercH} • Venus H${venusH}`
+          : `सूर्य: ${toNep(sunH)} भाव • मङ्गल: ${toNep(marsH)} • बुध: ${toNep(mercH)} • शुक्र: ${toNep(venusH)}`,
+        focusLabel: isEn ? 'Peak Days' : 'शुभ दिनहरू',
+        focusHighlight: isEn
+          ? (peakDaysEn.join(', ') || 'Neutral week')
+          : (peakDaysNe.join(', ') || 'सामान्य साता'),
+        cautionNote: isEn
+          ? `Caution days this week: ${cautionDaysEn.join(', ') || 'None major'} — avoid high-risk moves then.`
+          : `यस साता सचेत रहने दिन: ${cautionDaysNe.join(', ') || 'विशेष छैन'} — ठूला जोखिम र विवाद टार्नुहोला।`,
+        timeline: isEn
+          ? [
+              { label: 'Early Week (Sun–Tue)', detail: `Moon begins in ${signEn(startMoonSign)} (H${houseFromRashi(idx, startMoonSign)}). Set priorities and clear pending tasks.`, tone: earlyTone },
+              { label: 'Mid Week (Wed–Thu)', detail: `Moon shifts to ${signEn(midMoonSign)} (H${houseFromRashi(idx, midMoonSign)}). Peak focus on career and discussions.`, tone: midTone },
+              { label: 'Weekend (Fri–Sat)', detail: `Moon reaches ${signEn(endMoonSign)} (H${houseFromRashi(idx, endMoonSign)}). Balance family time and rest.`, tone: endTone },
+            ]
+          : [
+              { label: 'साताको सुरु (आइत–मङ्गल)', detail: `चन्द्रमा ${signNe(startMoonSign)} (${toNep(houseFromRashi(idx, startMoonSign))} भाव) बाट सुरु हुन्छ; रोकिएका काम र प्राथमिकता तय गर्नुहोस्।`, tone: earlyTone },
+              { label: 'साताको मध्य (बुध–बिही)', detail: `चन्द्रमा ${signNe(midMoonSign)} (${toNep(houseFromRashi(idx, midMoonSign))} भाव) मा पुग्छ; भेटघाट र कार्ययोजनामा ध्यान दिनुहोला।`, tone: midTone },
+              { label: 'साताको अन्त्य (शुक्र–शनि)', detail: `चन्द्रमा ${signNe(endMoonSign)} (${toNep(houseFromRashi(idx, endMoonSign))} भाव) मा रहन्छ; परिवार, विश्राम र खर्च सन्तुलनमा राख्नुहोस्।`, tone: endTone },
+            ],
+      };
+    }
+
+    // ---------------------------------------------------------
+    // 3. MONTHLY (मासिक राशिफल — वि.सं. महिनाको सूर्य/मङ्गल/बुध/शुक्र गोचर र दुवै पक्ष)
+    // ---------------------------------------------------------
+    if (period === 'monthly') {
+      const sunStartH = houseFromRashi(idx, mStartPlanets.sun ?? 0);
+      const sunMidH = houseFromRashi(idx, mMidPlanets.sun ?? 0);
+      const sunEndH = houseFromRashi(idx, mEndPlanets.sun ?? 0);
+      const marsMidH = houseFromRashi(idx, mMidPlanets.mars ?? 0);
+      const mercMidH = houseFromRashi(idx, mMidPlanets.mercury ?? 0);
+      const venusMidH = houseFromRashi(idx, mMidPlanets.venus ?? 0);
+      const jupMidH = houseFromRashi(idx, mMidPlanets.jupiter ?? 0);
+
+      const m = dedicatedForecast?.monthly;
+      const monthThemeNe = BS_MONTH_THEMES_NE[(bsNow.month - 1) % 12];
+      const monthThemeEn = BS_MONTH_THEMES_EN[(bsNow.month - 1) % 12];
+      const favorablePakshaNe = [1, 3, 6, 10, 11].includes(sunMidH) ? 'दुवै पक्ष (शुक्ल विशेष)' : [2, 5, 9].includes(sunMidH) ? 'शुक्ल पक्ष (प्रथम अर्ध)' : 'कृष्ण पक्ष (अन्तिम अर्ध)';
+      const favorablePakshaEn = [1, 3, 6, 10, 11].includes(sunMidH) ? 'Both halves (Shukla peak)' : [2, 5, 9].includes(sunMidH) ? 'Shukla Paksha (1st half)' : 'Krishna Paksha (2nd half)';
+
+      const seed = monthSeed * 13 + idx * 41 + sunMidH * 5 + jupMidH * 3;
+      const luckyNumber = (seed % 9) + 1;
+      const luckyColor = isEn ? COLORS_POOL_EN[(seed + 5) % COLORS_POOL_EN.length] : COLORS_POOL[(seed + 5) % COLORS_POOL.length];
+      const luckyDirection = isEn ? DIRECTIONS_EN[(seed + 4) % DIRECTIONS_EN.length] : DIRECTIONS_NE[(seed + 4) % DIRECTIONS_NE.length];
+      const goodCount = [sunMidH, marsMidH, mercMidH, venusMidH, jupMidH].filter((h) => [1, 3, 5, 6, 9, 10, 11].includes(h)).length;
+      const rating = Math.max(2, Math.min(5, goodCount + 1 > 5 ? 5 : goodCount + 1));
+
+      return {
+        rashi: spec.rashi,
+        englishName: spec.englishName,
+        symbol: spec.symbol,
+        period: 'monthly',
+        prediction: isEn
+          ? `${bsMonthEn} ${bsNow.year} BS focuses on ${monthThemeEn}. Sun moves across H${sunStartH}–H${sunEndH} while Jupiter influences H${jupMidH}. ${m ? m.predictionEn : ''}`
+          : `${bsMonthNe} ${toNep(bsNow.year)} मा तपाईँको मुख्य विषय «${monthThemeNe}» रहनेछ। सूर्य ${toNep(sunStartH)}–${toNep(sunEndH)} भावमा र गुरु ${toNep(jupMidH)} भावमा रहन्छन्। ${m ? m.predictionNe : ''}`,
+        career: m
+          ? (isEn ? `${m.careerEn} (Sun H${sunMidH}, Mars H${marsMidH} this month.)` : `${m.careerNe} (सूर्य ${toNep(sunMidH)} र मङ्गल ${toNep(marsMidH)} भावको प्रभाव।)`)
+          : (isEn ? `Sun in H${sunMidH} directs monthly career momentum.` : `सूर्यको ${toNep(sunMidH)} भाव गोचरले मासिक कार्यक्षेत्र दिशा तय गर्छ।`),
+        love: m
+          ? (isEn ? `${m.loveEn} (Venus H${venusMidH}.)` : `${m.loveNe} (शुक्र ${toNep(venusMidH)} भाव।)`)
+          : (isEn ? `Venus in H${venusMidH} guides domestic harmony.` : `शुक्रको ${toNep(venusMidH)} भाव गोचरले पारिवारिक सुख दिन्छ।`),
+        health: m ? (isEn ? m.healthEn : m.healthNe) : (isEn ? 'Follow seasonal diet and sleep discipline.' : 'ऋतु अनुकूल खानपान र नियमित निद्रा राख्नुहोला।'),
+        finance: m
+          ? (isEn ? `${m.financeEn} (Mercury H${mercMidH}.)` : `${m.financeNe} (बुध ${toNep(mercMidH)} भाव।)`)
+          : (isEn ? `Mercury in H${mercMidH} shapes cash flow this month.` : `बुधको ${toNep(mercMidH)} भाव गोचर अनुसार आर्थिक योजना बनाउनुहोला।`),
+        luckyNumber,
+        luckyColor,
+        luckyDirection,
+        rating,
+        remedy: m
+          ? (isEn ? `Monthly Remedy (${bsMonthEn}): ${m.remedyEn}` : `${bsMonthNe} महिनाको विशेष उपाय: ${m.remedyNe}`)
+          : (isEn ? REMEDIES_POOL_EN[(bsNow.month + idx) % REMEDIES_POOL_EN.length] : REMEDIES_POOL[(bsNow.month + idx) % REMEDIES_POOL.length]),
+        periodLabel: isEn ? `Monthly • ${bsMonthEn} ${bsNow.year} BS` : `मासिक • ${bsMonthNe} ${toNep(bsNow.year)} वि.सं.`,
+        transitSummary: isEn
+          ? `Sun ${signEn(mMidPlanets.sun ?? 0)} (H${sunMidH}) • Mars H${marsMidH} • Venus H${venusMidH} • Jupiter H${jupMidH}`
+          : `सूर्य: ${signNe(mMidPlanets.sun ?? 0)} (${toNep(sunMidH)} भाव) • मङ्गल: ${toNep(marsMidH)} • शुक्र: ${toNep(venusMidH)} • गुरु: ${toNep(jupMidH)}`,
+        focusLabel: isEn ? 'Favorable Half' : 'अनुकूल पक्ष',
+        focusHighlight: isEn ? favorablePakshaEn : favorablePakshaNe,
+        cautionNote: isEn
+          ? `Monitor expenses and commitments around month transition (${bsMonthEn} 25–${daysInBsMonth}).`
+          : `${bsMonthNe} को अन्तिम साता (${toNep(25)}–${toNep(daysInBsMonth)} गतेतिर) खर्च, कागजात र सम्झौतामा विशेष सतर्कता राख्नुहोला।`,
+        timeline: isEn
+          ? [
+              { label: `First Half (1–15 ${bsMonthEn})`, detail: `Sun in ${signEn(mStartPlanets.sun ?? 0)} (H${sunStartH}) sets monthly direction; initiate structured goals.`, tone: [1, 3, 6, 10, 11].includes(sunStartH) ? 'good' : 'neutral' },
+              { label: `Second Half (16–${daysInBsMonth} ${bsMonthEn})`, detail: `Sun shifts toward ${signEn(mEndPlanets.sun ?? 0)} (H${sunEndH}); review finances, relationships, and close pending work.`, tone: [1, 3, 6, 10, 11].includes(sunEndH) ? 'good' : 'caution' },
+            ]
+          : [
+              { label: `प्रथम पक्ष (${bsMonthNe} १–१५ गते)`, detail: `सूर्य ${signNe(mStartPlanets.sun ?? 0)} (${toNep(sunStartH)} भाव) मा हुँदा महिनाको मुख्य योजना र नयाँ सुरुवात अघि बढाउनुहोस्।`, tone: [1, 3, 6, 10, 11].includes(sunStartH) ? 'good' : 'neutral' },
+              { label: `द्वितीय पक्ष (${bsMonthNe} १६–${toNep(daysInBsMonth)} गते)`, detail: `सूर्य ${signNe(mEndPlanets.sun ?? 0)} (${toNep(sunEndH)} भाव) तर्फ सर्दा आयव्यय समीक्षा, सम्बन्ध र रोकिएका काम पूरा गर्नुहोस्।`, tone: [1, 3, 6, 10, 11].includes(sunEndH) ? 'good' : 'caution' },
+            ],
+      };
+    }
+
+    // ---------------------------------------------------------
+    // 4. YEARLY (वार्षिक राशिफल — चयन गरिएको वि.सं. वर्षको गुरु, शनि, राहु-केतु र चौमासिक गोचर)
+    // ---------------------------------------------------------
+    const jup1H = houseFromRashi(idx, yT1Planets.jupiter ?? 0);
+    const jup2H = houseFromRashi(idx, yT2Planets.jupiter ?? 0);
+    const jup3H = houseFromRashi(idx, yT3Planets.jupiter ?? 0);
+    const satH = houseFromRashi(idx, yT2Planets.saturn ?? 0);
+    const rahuH = houseFromRashi(idx, yT2Planets.rahu ?? 0);
+    const ketuH = houseFromRashi(idx, yT2Planets.ketu ?? 0);
+
+    let shaniPhaseNe = 'साढेसाती / अढैया मुक्त';
+    let shaniPhaseEn = 'Free from Sade Sati / Dhaiya';
+    if (satH === 12) { shaniPhaseNe = 'साढेसाती: प्रथम चरण (आद्य)'; shaniPhaseEn = 'Sade Sati: 1st Phase (Rising)'; }
+    else if (satH === 1) { shaniPhaseNe = 'साढेसाती: मध्य चरण (शिखर)'; shaniPhaseEn = 'Sade Sati: 2nd Phase (Peak)'; }
+    else if (satH === 2) { shaniPhaseNe = 'साढेसाती: अन्तिम चरण (अस्त)'; shaniPhaseEn = 'Sade Sati: 3rd Phase (Setting)'; }
+    else if (satH === 4 || satH === 8) { shaniPhaseNe = `शनि अढैया (${toNep(satH)} भाव)`; shaniPhaseEn = `Shani Dhaiya (H${satH})`; }
+
+    const y = dedicatedForecast?.yearly;
+    const replaceYearTokens = (text: string) =>
+      text.replace(/२०८३/g, toNep(bsNow.year)).replace(/2083/g, String(bsNow.year));
+
+    const seed = yearSeed * 19 + idx * 53 + jup2H * 7 + satH * 3;
+    const luckyNumber = (seed % 9) + 1;
+    const luckyColor = isEn ? COLORS_POOL_EN[(seed + 7) % COLORS_POOL_EN.length] : COLORS_POOL[(seed + 7) % COLORS_POOL.length];
+    const luckyDirection = isEn ? DIRECTIONS_EN[(seed + 6) % DIRECTIONS_EN.length] : DIRECTIONS_NE[(seed + 6) % DIRECTIONS_NE.length];
+    const jupGood = [2, 5, 7, 9, 11].includes(jup2H);
+    const satTough = [12, 1, 2, 4, 8].includes(satH);
+    const rating = Math.max(2, Math.min(5, (jupGood ? 4 : 3) + (satTough ? -1 : 1)));
+
+    const jupTone = (h: number): 'good' | 'neutral' | 'caution' =>
+      [2, 5, 7, 9, 11].includes(h) ? 'good' : [6, 8, 12].includes(h) ? 'caution' : 'neutral';
 
     return {
       rashi: spec.rashi,
       englishName: spec.englishName,
       symbol: spec.symbol,
-      prediction: generalPred,
-      luckyNumber: finalLuckyNum,
-      luckyColor: finalLuckyCol,
-      rating: finalRating,
-      career: careerPred,
-      love: lovePred,
-      health: healthPred,
-      finance: financePred,
-      remedy,
-      periodLabel: lang === 'en'
-        ? (period === 'daily'
-            ? `Daily Horoscope (${dateHeaderEn})`
-            : period === 'weekly'
-            ? `Weekly Horoscope (${panchang.englishDate})`
-            : period === 'monthly'
-            ? `Monthly Horoscope (${panchang.bsMonthName})`
-            : `Yearly Horoscope (Year 2026-2027)`)
-        : (period === 'daily'
-            ? `आजको दैनिक राशिफल (${dateHeaderNe})`
-            : period === 'weekly'
-            ? `साप्ताहिक राशिफल (${panchang.bsMonthName} महिना)`
-            : period === 'monthly'
-            ? `मासिक राशिफल (${panchang.bsMonthName} महिना)`
-            : `वार्षिक राशिफल (नेपाली संवत् २०८३ साल)`)
+      period: 'yearly',
+      prediction: isEn
+        ? `In ${bsNow.year} BS, Jupiter transits H${jup1H}–H${jup3H}, Saturn occupies H${satH} (${shaniPhaseEn}), and Rahu-Ketu span H${rahuH}/H${ketuH}. ${y ? replaceYearTokens(y.predictionEn) : ''}`
+        : `वि.सं. ${toNep(bsNow.year)} मा बृहस्पति ${toNep(jup1H)}–${toNep(jup3H)} भावमा, शनि ${toNep(satH)} भावमा (${shaniPhaseNe}) र राहु-केतु ${toNep(rahuH)}/${toNep(ketuH)} भावमा रहनेछन्। ${y ? replaceYearTokens(y.predictionNe) : ''}`,
+      career: y
+        ? (isEn ? replaceYearTokens(y.careerEn) : replaceYearTokens(y.careerNe))
+        : (isEn ? `Jupiter in H${jup2H} and Saturn in H${satH} guide major career milestones.` : `गुरु (${toNep(jup2H)} भाव) र शनि (${toNep(satH)} भाव) ले पेशागत उचाइ तय गर्छन्।`),
+      love: y
+        ? (isEn ? replaceYearTokens(y.loveEn) : replaceYearTokens(y.loveNe))
+        : (isEn ? `Jupiter H${jup2H} supports marriage and family stability.` : `गुरुको ${toNep(jup2H)} भाव दृष्टिले पारिवारिक सुख र माङ्गलिक कार्यमा साथ दिन्छ।`),
+      health: y
+        ? (isEn ? `${replaceYearTokens(y.healthEn)} ${satTough ? 'Prioritize steady rest under Saturn pressure.' : ''}`.trim() : `${replaceYearTokens(y.healthNe)} ${satTough ? 'शनिको प्रभावले थकान, जोर्नी र तनावमा सचेत रहनुहोला।' : ''}`.trim())
+        : (isEn ? 'Maintain disciplined seasonal routines all year.' : 'वर्षभरि सन्तुलित दिनचर्या र योग-प्राणायाम अपनाउनुहोला।'),
+      finance: y
+        ? (isEn ? replaceYearTokens(y.financeEn) : replaceYearTokens(y.financeNe))
+        : (isEn ? `Wealth grows steadily with disciplined planning under Saturn H${satH}.` : `शनि ${toNep(satH)} भावमा हुँदा अनुशासित बचत र दीर्घकालीन लगानी लाभदायक हुन्छ।`),
+      luckyNumber,
+      luckyColor,
+      luckyDirection,
+      rating,
+      remedy: y
+        ? (isEn ? `Annual Remedy (${bsNow.year} BS): ${replaceYearTokens(y.remedyEn)}${satTough ? ' Perform Saturday Shani lamp offering.' : ''}` : `वि.सं. ${toNep(bsNow.year)} को वार्षिक उपाय: ${replaceYearTokens(y.remedyNe)}${satTough ? ' साथै प्रत्येक शनिबार तिलको तेलको दीप बाल्नु शुभ हुन्छ।' : ''}`)
+        : (isEn ? REMEDIES_POOL_EN[(bsNow.year + idx) % REMEDIES_POOL_EN.length] : REMEDIES_POOL[(bsNow.year + idx) % REMEDIES_POOL.length]),
+      periodLabel: isEn ? `Yearly • ${bsNow.year} BS (${yT1AD.year}–${yT1AD.year + 1})` : `वार्षिक • वि.सं. ${toNep(bsNow.year)} साल`,
+      transitSummary: isEn
+        ? `Jupiter ${signEn(yT2Planets.jupiter ?? 0)} (H${jup2H}) • Saturn ${signEn(yT2Planets.saturn ?? 0)} (H${satH}) • Rahu H${rahuH} / Ketu H${ketuH}`
+        : `बृहस्पति: ${signNe(yT2Planets.jupiter ?? 0)} (${toNep(jup2H)} भाव) • शनि: ${signNe(yT2Planets.saturn ?? 0)} (${toNep(satH)} भाव) • राहु/केतु: ${toNep(rahuH)}/${toNep(ketuH)}`,
+      focusLabel: isEn ? 'Saturn Status' : 'साढेसाती / अढैया',
+      focusHighlight: isEn ? shaniPhaseEn : shaniPhaseNe,
+      cautionNote: isEn
+        ? (satTough ? `Because of ${shaniPhaseEn}, avoid shortcuts, disputes, and uncalculated debt in ${bsNow.year} BS.` : `Watch Rahu-Ketu axis (H${rahuH}/H${ketuH}) for impulsive decisions in ${bsNow.year} BS.`)
+        : (satTough ? `${shaniPhaseNe} को प्रभाव रहने हुँदा वि.सं. ${toNep(bsNow.year)} मा हतार, विवाद र अनुचित ऋणबाट बच्नुहोला।` : `राहु-केतु (${toNep(rahuH)}/${toNep(ketuH)} भाव) को प्रभावले आकस्मिक निर्णयमा संयम अपनाउनुहोला।`),
+      timeline: isEn
+        ? [
+            { label: 'Trimester 1 (Baisakh–Shrawan)', detail: `Jupiter in ${signEn(yT1Planets.jupiter ?? 0)} (H${jup1H}) initiates the year’s primary theme.`, tone: jupTone(jup1H) },
+            { label: 'Trimester 2 (Bhadra–Mangsir)', detail: `Jupiter in ${signEn(yT2Planets.jupiter ?? 0)} (H${jup2H}) & Saturn in ${signEn(yT2Planets.saturn ?? 0)} (H${satH}) drive key decisions.`, tone: jupTone(jup2H) },
+            { label: 'Trimester 3 (Poush–Chaitra)', detail: `Jupiter in ${signEn(yT3Planets.jupiter ?? 0)} (H${jup3H}) consolidates outcomes and next-year planning.`, tone: jupTone(jup3H) },
+          ]
+        : [
+            { label: 'प्रथम चौमासिक (वैशाख–साउन)', detail: `बृहस्पति ${signNe(yT1Planets.jupiter ?? 0)} (${toNep(jup1H)} भाव) मा हुँदा वर्षको मुख्य दिशा र आधार तयार हुन्छ।`, tone: jupTone(jup1H) },
+            { label: 'दोस्रो चौमासिक (भदौ–मंसिर)', detail: `बृहस्पति ${signNe(yT2Planets.jupiter ?? 0)} (${toNep(jup2H)} भाव) र शनि ${signNe(yT2Planets.saturn ?? 0)} (${toNep(satH)} भाव) को प्रभावले ठूला परिणाम देखिन्छन्।`, tone: jupTone(jup2H) },
+            { label: 'तेस्रो चौमासिक (पुस–चैत)', detail: `बृहस्पति ${signNe(yT3Planets.jupiter ?? 0)} (${toNep(jup3H)} भाव) मा पुग्दा उपलब्धि संकलन र आगामी वर्षको तयारी फलदायी हुन्छ।`, tone: jupTone(jup3H) },
+          ],
     };
   });
 }
