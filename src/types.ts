@@ -635,10 +635,17 @@ export interface RashifalItem {
   focusHighlight?: string;
   focusLabel?: string;
   luckyDirection?: string;
+  directionReason?: string;
+  depthLabel?: string;
   cautionNote?: string;
   timeline?: {
     label: string;
     detail: string;
+    tone?: 'good' | 'neutral' | 'caution';
+  }[];
+  deepSections?: {
+    title: string;
+    content: string;
     tone?: 'good' | 'neutral' | 'caution';
   }[];
 }

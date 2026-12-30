@@ -1289,6 +1289,53 @@ describe('getLiveDailyRashifal (Distinct Daily / Weekly / Monthly / Yearly)', ()
     expect(y2[0].prediction).not.toContain('२०८३');
     expect(y1.some((r, idx) => r.transitSummary !== y2[idx].transitSummary)).toBe(true);
   });
+
+  it('enforces progressive detail depth (daily < weekly < monthly < yearly) and strictly distinct Disha Shool-safe Vedic directions for all 12 signs', () => {
+    const targetDate = new Date('2026-12-30T06:00:00Z');
+    const p = getAstronomicalPanchang(targetDate);
+
+    for (const lang of ['ne', 'en'] as const) {
+      const daily = getLiveDailyRashifal(targetDate, 'daily', lang);
+      const weekly = getLiveDailyRashifal(targetDate, 'weekly', lang);
+      const monthly = getLiveDailyRashifal(targetDate, 'monthly', lang);
+      const yearly = getLiveDailyRashifal(targetDate, 'yearly', lang);
+
+      for (let i = 0; i < 12; i++) {
+        // Strict progressive depth hierarchy
+        expect(daily[i].prediction.length).toBeLessThan(weekly[i].prediction.length);
+        expect(weekly[i].prediction.length).toBeLessThan(monthly[i].prediction.length);
+        expect(monthly[i].prediction.length).toBeLessThan(yearly[i].prediction.length);
+
+        // Structured deep sections scale up strictly
+        expect(daily[i].deepSections?.length ?? 0).toBe(0);
+        expect(weekly[i].deepSections?.length).toBe(1);
+        expect(monthly[i].deepSections?.length).toBe(3);
+        expect(yearly[i].deepSections?.length).toBe(5);
+
+        // Timelines scale for monthly & yearly (4 weeks / 4 quarters)
+        expect(monthly[i].timeline?.length).toBe(4);
+        expect(yearly[i].timeline?.length).toBe(4);
+
+        // All 4 periods MUST have strictly distinct lucky directions with Vedic explanation
+        const dirs = [
+          daily[i].luckyDirection,
+          weekly[i].luckyDirection,
+          monthly[i].luckyDirection,
+          yearly[i].luckyDirection,
+        ];
+        expect(new Set(dirs).size).toBe(4);
+        expect(daily[i].directionReason).toBeTruthy();
+        expect(weekly[i].directionReason).toBeTruthy();
+        expect(monthly[i].directionReason).toBeTruthy();
+        expect(yearly[i].directionReason).toBeTruthy();
+
+        // Daily lucky direction must never clash with today's Disha Shool
+        if (lang === 'ne') {
+          expect(p.dishaShool.includes(daily[i].luckyDirection!)).toBe(false);
+        }
+      }
+    }
+  });
 });
 
 // --- sankalpaEngine.test.ts ---

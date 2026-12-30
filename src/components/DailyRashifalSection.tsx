@@ -1916,8 +1916,8 @@ export const DailyRashifalSection: React.FC<DailyRashifalSectionProps> = ({ lang
             mainHeadingEn: "This Month's Forecast",
             remedyHeadingNe: 'यस महिनाको विशेष वैदिक उपाय:',
             remedyHeadingEn: 'Monthly Vedic Remedy:',
-            timelineHeadingNe: 'मासिक पक्ष विश्लेषण (प्रथम पक्ष / द्वितीय पक्ष):',
-            timelineHeadingEn: 'Monthly Breakdown (First Half / Second Half):',
+            timelineHeadingNe: 'मासिक सातागत विश्लेषण (४ हप्ताको रूपरेखा):',
+            timelineHeadingEn: 'Monthly Breakdown (4-Week Outlook):',
             prevNe: 'अघिल्लो महिना',
             nowNe: 'यो महिना',
             nextNe: 'अर्को महिना',
@@ -1937,8 +1937,8 @@ export const DailyRashifalSection: React.FC<DailyRashifalSectionProps> = ({ lang
             mainHeadingEn: `Annual Forecast for ${bsInfo.year} BS`,
             remedyHeadingNe: `वि.सं. ${bsYearDeva} का लागि वार्षिक उपाय:`,
             remedyHeadingEn: `Annual Remedy (${bsInfo.year} BS):`,
-            timelineHeadingNe: 'चौमासिक वार्षिक विश्लेषण (वैशाख–चैत):',
-            timelineHeadingEn: 'Annual Trimester Breakdown (Baisakh–Chaitra):',
+            timelineHeadingNe: 'वार्षिक त्रैमासिक विश्लेषण (४ ऋतु / १२ महिना):',
+            timelineHeadingEn: 'Annual Quarterly Breakdown (Q1–Q4):',
             prevNe: 'अघिल्लो वर्ष',
             nowNe: 'यो वर्ष',
             nextNe: 'अर्को वर्ष',
@@ -2311,15 +2311,32 @@ export const DailyRashifalSection: React.FC<DailyRashifalSectionProps> = ({ lang
                     </div>
                   </div>
 
-                  {/* Main Detailed Prediction Paragraph */}
-                  <div className="bg-amber-900/30 p-4 sm:p-5 rounded-xl border border-amber-700/60 space-y-2">
-                    <span className="font-bold text-amber-300 text-sm flex items-center gap-2 font-serif">
-                      <Sparkles className="w-4 h-4 text-amber-400" />
-                      <span>{selectedRashiItem.rashi} — {lang === 'ne' ? periodMeta.mainHeadingNe : periodMeta.mainHeadingEn}:</span>
-                    </span>
-                    <p className="text-amber-100/95 leading-relaxed font-sans text-sm sm:text-base">
-                      {selectedRashiItem.prediction}
-                    </p>
+                  {/* Main Detailed Prediction Paragraph(s) */}
+                  <div className="bg-amber-900/30 p-4 sm:p-5 rounded-xl border border-amber-700/60 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="font-bold text-amber-300 text-sm flex items-center gap-2 font-serif">
+                        <Sparkles className="w-4 h-4 text-amber-400" />
+                        <span>{selectedRashiItem.rashi} — {lang === 'ne' ? periodMeta.mainHeadingNe : periodMeta.mainHeadingEn}:</span>
+                      </span>
+                      {selectedRashiItem.depthLabel && (
+                        <span className={`px-2 py-0.5 rounded border text-[10px] font-bold font-sans ${periodMeta.badgeCls}`}>
+                          {selectedRashiItem.depthLabel}
+                        </span>
+                      )}
+                    </div>
+                    <div className="space-y-2.5">
+                      {selectedRashiItem.prediction
+                        .split(/\n\n+/)
+                        .filter(Boolean)
+                        .map((para, pIdx) => (
+                          <p
+                            key={pIdx}
+                            className="text-amber-100/95 leading-relaxed font-sans text-sm sm:text-base"
+                          >
+                            {para}
+                          </p>
+                        ))}
+                    </div>
                   </div>
 
                   {/* Period-Specific Timeline Breakdown */}
@@ -2329,7 +2346,13 @@ export const DailyRashifalSection: React.FC<DailyRashifalSectionProps> = ({ lang
                         <Clock className="w-4 h-4 text-amber-400" />
                         <span>{lang === 'ne' ? periodMeta.timelineHeadingNe : periodMeta.timelineHeadingEn}</span>
                       </h4>
-                      <div className={`grid grid-cols-1 gap-2.5 ${selectedRashiItem.timeline.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
+                      <div className={`grid grid-cols-1 gap-2.5 ${
+                        selectedRashiItem.timeline.length === 2
+                          ? 'sm:grid-cols-2'
+                          : selectedRashiItem.timeline.length >= 4
+                          ? 'sm:grid-cols-2 lg:grid-cols-4'
+                          : 'sm:grid-cols-3'
+                      }`}>
                         {selectedRashiItem.timeline.map((slot, sIdx) => (
                           <div
                             key={sIdx}
@@ -2400,6 +2423,43 @@ export const DailyRashifalSection: React.FC<DailyRashifalSectionProps> = ({ lang
                     )}
                   </div>
 
+                  {/* Extended Deep Analysis Sections (Weekly: 1, Monthly: 3, Yearly: 5) */}
+                  {selectedRashiItem.deepSections && selectedRashiItem.deepSections.length > 0 && (
+                    <div className="space-y-2">
+                      <h4 className="text-xs sm:text-sm font-bold text-amber-300 font-serif flex items-center gap-1.5">
+                        <Compass className="w-4 h-4 text-amber-400" />
+                        <span>
+                          {activeRashifalTab === 'yearly'
+                            ? (lang === 'ne' ? 'विस्तृत वार्षिक विश्लेषण र विशेष क्षेत्रहरू:' : 'Comprehensive Annual Breakdown:')
+                            : activeRashifalTab === 'monthly'
+                            ? (lang === 'ne' ? 'मासिक गहन पक्ष र रणनीति:' : 'Extended Monthly Insights:')
+                            : (lang === 'ne' ? 'थप साप्ताहिक मार्गदर्शन:' : 'Additional Weekly Guidance:')}
+                        </span>
+                      </h4>
+                      <div className={`grid grid-cols-1 gap-3 ${selectedRashiItem.deepSections.length > 1 ? 'md:grid-cols-2' : ''}`}>
+                        {selectedRashiItem.deepSections.map((sec, secIdx) => (
+                          <div
+                            key={secIdx}
+                            className={`p-3.5 rounded-xl border text-xs sm:text-sm space-y-1 ${
+                              sec.tone === 'good'
+                                ? 'bg-emerald-950/30 border-emerald-700/50'
+                                : sec.tone === 'caution'
+                                ? 'bg-rose-950/30 border-rose-700/50'
+                                : 'bg-stone-900/75 border-amber-800/50'
+                            } ${selectedRashiItem.deepSections!.length === 5 && secIdx === 0 ? 'md:col-span-2' : ''}`}
+                          >
+                            <span className="font-bold text-amber-200 block font-serif">
+                              {sec.title}
+                            </span>
+                            <p className="text-amber-100/90 leading-relaxed font-sans text-xs sm:text-sm">
+                              {sec.content}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {/* Period-Specific Caution Note */}
                   {selectedRashiItem.cautionNote && (
                     <div className="bg-rose-950/40 p-3 rounded-xl border border-rose-700/60 text-xs sm:text-sm text-rose-100 flex items-start gap-2.5">
@@ -2433,7 +2493,12 @@ export const DailyRashifalSection: React.FC<DailyRashifalSectionProps> = ({ lang
                     </div>
                     <div>
                       <span className="text-amber-400 block font-semibold text-[11px]">{lang === 'ne' ? 'शुभ दिशा:' : 'Lucky Dir:'}</span>
-                      <span className="font-bold text-amber-100 text-sm">{selectedRashiItem.luckyDirection || (lang === 'ne' ? 'पूर्व' : 'East')}</span>
+                      <span className="font-bold text-amber-100 text-sm block">{selectedRashiItem.luckyDirection || (lang === 'ne' ? 'पूर्व' : 'East')}</span>
+                      {selectedRashiItem.directionReason && (
+                        <span className="block text-[10px] text-amber-300/80 leading-tight mt-0.5">
+                          {selectedRashiItem.directionReason}
+                        </span>
+                      )}
                     </div>
                     <div>
                       <span className="text-amber-400 block font-semibold text-[11px]">{selectedRashiItem.focusLabel || (lang === 'ne' ? 'विशेष बल:' : 'Key Status:')}</span>
