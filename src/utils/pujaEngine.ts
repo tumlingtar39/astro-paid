@@ -1016,7 +1016,7 @@ export function formatBhagavataMahapuranaText(chapters: AgnisthapanaChapter[]): 
 
 export function formatDeviBhagavataText(chapters: AgnisthapanaChapter[]): string {
   const lines: string[] = [
-    'श्रीमद्देवीभागवत महापुराण — माहात्म्य, १२ स्कन्धको नेपाली कथासार, संस्कृत श्लोक एवं पारायण विधि',
+    'श्रीमद्देवीभागवत महापुराण — कथासार, संस्कृत + नेपाली',
   ];
   for (const chapter of chapters) {
     lines.push('', `=== ${chapter.title} ===`);

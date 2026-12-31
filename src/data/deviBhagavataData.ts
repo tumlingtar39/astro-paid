@@ -6,6 +6,7 @@ import { DEVI_BHAGAVATA_SKANDHA_1_CHAPTER } from './deviBhagavataSkandha1Data';
 import { DEVI_BHAGAVATA_SKANDHA_2_CHAPTER } from './deviBhagavataSkandha2Data';
 import { DEVI_BHAGAVATA_SKANDHA_2_ENRICHMENT } from './deviBhagavataSkandha2Enrichment';
 import { DEVI_BHAGAVATA_SKANDHA_3_CHAPTER } from './deviBhagavataSkandha3Data';
+import { DEVI_BHAGAVATA_SKANDHA_4_CHAPTER } from './deviBhagavataSkandha4Data';
 
 const ENRICHED_SKANDHA_2_CHAPTER: AgnisthapanaChapter = {
   ...DEVI_BHAGAVATA_SKANDHA_2_CHAPTER,
@@ -77,31 +78,7 @@ export const DEVI_BHAGAVATA_CHAPTERS: AgnisthapanaChapter[] = [
   DEVI_BHAGAVATA_SKANDHA_1_CHAPTER,
   ENRICHED_SKANDHA_2_CHAPTER,
   DEVI_BHAGAVATA_SKANDHA_3_CHAPTER,
-  {
-    id: 'devi-bhagavata-skandha-4',
-    title: '४. चतुर्थ स्कन्ध कथासार (२५ अध्याय) — नर–नारायण, प्रह्लाद र श्रीकृष्ण अवतार',
-    blocks: [
-      { kind: 'h3', text: '॥ अथ चतुर्थः स्कन्धः — कर्म, तप एवं अवतार रहस्यम् ॥' },
-      {
-        kind: 'mantra',
-        text: 'न मे द्वेष्योऽस्ति न प्रियो न मे कश्चित् सुहृत्तमः ।\nकर्मभिर्बध्यते लोकः कर्मण्येवाधिकारवान् ॥',
-      },
-      {
-        kind: 'directive',
-        text: 'नेपाली भावार्थ — ईश्वरीय न्यायमा कोही अकारण द्वेषी वा प्रिय हुँदैन; प्रत्येक प्राणी आफ्नै कर्म र भावनाअनुसार फल भोग्दछ।',
-      },
-      { kind: 'h4', text: 'नेपाली कथासार (अध्याय १–२५)' },
-      {
-        kind: 'directive',
-        text: 'चतुर्थ स्कन्धमा जनमेजयले प्रश्न सोधे—सर्वशक्तिमान् भगवान् विष्णुले किन बारम्बार मनुष्यजन्म लिएर दुःख र युद्ध भोग्नुपर्‍यो? व्यासजीले महामायाको लीलाले गर्दा समस्त जीव र अवतारहरूले पनि धर्मरक्षाका निम्ति मर्यादामा रहेर कर्म गर्नुपर्ने रहस्य बताउनुभयो। यसमा धर्म र मूर्तिको घरमा नर–नारायणको जन्म, बद्रिकाश्रममा घोर तपस्या, इन्द्रले पठाएका अप्सराहरूको पराजय र नारायणको जङ्घाबाट अनुपम सुन्दरी उर्वशी प्रकट भएको कथा छ।\n\nयसमै दैत्यगुरु शुक्राचार्य, प्रह्लादको भक्ति र दैत्यहरूको पराभव वर्णित छ। साथै अत्रि–अनसूया र दत्तात्रेय प्रसंग, कश्यप र अदितिको शाप, वसुदेव–देवकीका पुत्रका रूपमा श्रीकृष्णको अवतार, कंस–जरासन्ध आदिको दमन, प्रद्युम्न र रतीको पुनर्मिलन (शम्बर असुर वध) तथा भगवान् विष्णु स्वयं आदिपराशक्तिकै अनुग्रहले लोककल्याण गर्नुहुन्छ भन्ने समन्वयात्मक दृष्टि प्रस्तुत गरिएको छ।',
-      },
-      { kind: 'h4', text: 'आध्यात्मिक सन्देश' },
-      {
-        kind: 'directive',
-        text: 'क्रोध, लोभ र ईर्ष्याले महान् तपस्वीलाई पनि विचलित पार्न सक्छ; तर सहनशीलता, संयम र भगवतीको स्मरणले साधकलाई अपराजेय बनाउँछ।',
-      },
-    ],
-  },
+  DEVI_BHAGAVATA_SKANDHA_4_CHAPTER,
   {
     id: 'devi-bhagavata-skandha-5',
     title: '५. पञ्चम स्कन्ध कथासार (३५ अध्याय) — महिषासुर एवं शुम्भ–निशुम्भ वध',

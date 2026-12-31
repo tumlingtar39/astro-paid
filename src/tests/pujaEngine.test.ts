@@ -1321,6 +1321,31 @@ describe('Puja & Complete 42-Chapter Agnisthapana + Rudri + Durga Saptashati Eng
     expect(skandha3Text).toContain('नवरात्रि');
     expect(skandha3Text).toContain('विजयादशमी');
 
+    // Verify Skandha 4 has full 25-Adhyaya Kathavachak narration with >= 10 interleaved Sanskrit shlokas per Adhyaya
+    const skandha4 = chapters.find((c) => c.id === 'devi-bhagavata-skandha-4')!;
+    const sk4Indices: number[] = [];
+    skandha4.blocks.forEach((b, idx) => {
+      if (b.kind === 'h3' && b.text.startsWith('अध्याय ')) sk4Indices.push(idx);
+    });
+    expect(sk4Indices.length).toBe(25);
+
+    for (let i = 0; i < sk4Indices.length; i++) {
+      const start = sk4Indices[i];
+      const end = i + 1 < sk4Indices.length ? sk4Indices[i + 1] : skandha4.blocks.length;
+      const slice = skandha4.blocks.slice(start + 1, end);
+      expect(slice.filter((b) => b.kind === 'mantra').length).toBeGreaterThanOrEqual(10);
+      for (let j = 1; j < slice.length; j++) {
+        expect(slice[j - 1].kind === 'mantra' && slice[j].kind === 'mantra').toBe(false);
+      }
+    }
+
+    const skandha4Text = skandha4.blocks.map((b) => b.text).join('\n');
+    expect(skandha4Text).toContain('नर–नारायण');
+    expect(skandha4Text).toContain('उर्वशी');
+    expect(skandha4Text).toContain('प्रह्लाद');
+    expect(skandha4Text).toContain('अनसूया');
+    expect(skandha4Text).toContain('प्रद्युम्न');
+
     // Guard against duplicate Sanskrit shlokas and duplicate Nepali bhavartha lines across all 14 sections
     const normalizeText = (s: string) => s.replace(/[\s।॥,;:–\-—]/g, '');
     const seenMantras = new Set<string>();
@@ -1360,7 +1385,7 @@ describe('Puja & Complete 42-Chapter Agnisthapana + Rudri + Durga Saptashati Eng
         .replace(/[।॥,;:–\-—"'“”‘’()?!\n]/g, ' ')
         .split(/\s+/)
         .filter((w) => w.length >= 2 && !stopwords.has(w));
-    for (const sk of [skandha1, skandha2, skandha3]) {
+    for (const sk of [skandha1, skandha2, skandha3, skandha4]) {
       for (let i = 0; i < sk.blocks.length; i++) {
         if (sk.blocks[i].kind !== 'mantra') continue;
         const prev = sk.blocks[i - 1]?.kind === 'directive' ? sk.blocks[i - 1].text : '';
@@ -1390,6 +1415,7 @@ describe('Puja & Complete 42-Chapter Agnisthapana + Rudri + Durga Saptashati Eng
       [skandha1, 20],
       [skandha2, 12],
       [skandha3, 30],
+      [skandha4, 25],
     ] as const) {
       const adhyayaIndices: number[] = [];
       sk.blocks.forEach((b, idx) => {
