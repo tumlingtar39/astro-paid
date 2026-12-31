@@ -214,8 +214,21 @@ describe('Gotrawali Database & Search Logic', () => {
 
   it('filters cleanly by lineage group', () => {
     const bhriguResults = searchGotrawali('', 'bhrigu');
-    expect(bhriguResults.length).toBeGreaterThanOrEqual(3);
+    expect(bhriguResults.length).toBeGreaterThanOrEqual(4);
     expect(bhriguResults.every((r) => r.entry.lineageGroup === 'bhrigu')).toBe(true);
+  });
+
+  it('includes newly added Gotras and surnames in both Nepali and English searches', () => {
+    expect(getGotraById('kautsa')).toBeDefined();
+    expect(getGotraById('krishnatreya')).toBeDefined();
+    expect(getGotraById('bhrigu')).toBeDefined();
+    expect(getGotraById('angiras')).toBeDefined();
+    expect(GOTRAWALI_DATA.length).toBeGreaterThanOrEqual(29);
+
+    expect(searchGotrawali('संग्रौला').some((r) => r.entry.gotra === 'भारद्वाज')).toBe(true);
+    expect(searchGotrawali('ढुङ्गाना').some((r) => r.entry.gotra === 'कौशिक')).toBe(true);
+    expect(searchGotrawali('खरेल').some((r) => r.entry.gotra === 'वशिष्ठ')).toBe(true);
+    expect(searchGotrawali('katuwal').some((r) => r.entry.gotra === 'शाण्डिल्य' || r.entry.gotra === 'माण्डव्य')).toBe(true);
   });
 });
 

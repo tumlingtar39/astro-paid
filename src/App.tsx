@@ -3,7 +3,7 @@ import { Navbar } from './components/Navbar';
 import { AccessibilityProvider, useAccessibility, ThemeProvider, useTheme } from './context/AppSettingsContext';
 import { AuthProvider } from './context/AuthContext';
 import { KundaliInput, KundaliResult, Language } from './types';
-import { Sparkles, Loader2 } from 'lucide-react';
+import { Sparkles, Loader2, Crown } from 'lucide-react';
 import { SubscriptionProvider, useSubscription } from './context/SubscriptionContext';
 import { DeviceAuthGate } from './components/license/DeviceAuthGate';
 import { MobileDashboardGrid } from './components/dashboard/MobileDashboardGrid';
@@ -70,6 +70,9 @@ const MantraSection = lazyWithRetry(() =>
 const PujaSection = lazyWithRetry(() =>
   import('./components/PujaSection').then((m) => ({ default: m.PujaSection }))
 );
+const SankalpaGenerator = lazyWithRetry(() =>
+  import('./components/common/SankalpaGenerator').then((m) => ({ default: m.SankalpaGenerator }))
+);
 
 registerModalPreloader('subscription', () => SubscriptionModal.preload());
 registerModalPreloader('settings', () => AccessibilitySettingsModal.preload());
@@ -85,10 +88,31 @@ registerTabPreloader('numerology', () => NumerologySection.preload());
 registerTabPreloader('vastu', () => VastuSection.preload());
 registerTabPreloader('rashifal', () => DailyRashifalSection.preload());
 registerTabPreloader('mahur', () => MahurLagnaSection.preload());
+registerTabPreloader('sankalpa', () => SankalpaGenerator.preload());
 registerTabPreloader('gotrawali', () => GotrawaliSection.preload());
 registerTabPreloader('mantra', () => MantraSection.preload());
 registerTabPreloader('puja', () => PujaSection.preload());
 registerTabPreloader('path', () => PujaSection.preload());
+
+const JYOTISH_SUBTABS = [
+  { id: 'kundali', labelNe: 'कुण्डली', labelEn: 'Kundali', pro: false },
+  { id: 'dasha', labelNe: 'दशा', labelEn: 'Dasha', pro: false },
+  { id: 'china17', labelNe: 'पूरा चिना', labelEn: '17 Cheena', pro: true },
+  { id: 'phalit', labelNe: 'फलित', labelEn: 'Phalit', pro: true },
+  { id: 'milan', labelNe: 'मिलान', labelEn: 'Milan', pro: false },
+  { id: 'rashifal', labelNe: 'पञ्चाङ्ग र राशिफल', labelEn: 'Panchang & Rashifal', pro: false },
+  { id: 'numerology', labelNe: 'अंक ज्योतिष', labelEn: 'Numerology', pro: false },
+  { id: 'vastu', labelNe: 'वास्तु', labelEn: 'Vastu', pro: false },
+];
+
+const KARMAKANDA_SUBTABS = [
+  { id: 'puja', labelNe: 'पूजा / संस्कार विधि', labelEn: 'Puja & Rituals' },
+  { id: 'mahur', labelNe: 'माहुर / लग्न लेखन', labelEn: 'Mahur / Lagna' },
+  { id: 'sankalpa', labelNe: 'नित्य / बृहत् संकल्प', labelEn: 'Sankalpa' },
+];
+
+const JYOTISH_TAB_IDS = [...JYOTISH_SUBTABS.map((t) => t.id), 'assistant'];
+const KARMAKANDA_TAB_IDS = KARMAKANDA_SUBTABS.map((t) => t.id);
 
 interface MainAppContentProps {
   lang: Language;
@@ -114,6 +138,8 @@ function LazyAccessibilityModal({ lang, onLanguageChange }: { lang: Language; on
 
 function MainAppContent({ lang, setLang }: MainAppContentProps) {
   const [activeTab, setActiveTab] = useState<string>('home');
+  const [lastJyotishTab, setLastJyotishTab] = useState<string>('kundali');
+  const [lastKarmakandaTab, setLastKarmakandaTab] = useState<string>('puja');
   const [visitedTabs, setVisitedTabs] = useState<string[]>(['home']);
   const [showVisitingCardModal, setShowVisitingCardModal] = useState<boolean>(false);
   const [pathSubMenuRequest, setPathSubMenuRequest] = useState<{
@@ -128,7 +154,14 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
     return scheduleIdlePrefetch();
   }, []);
 
-  const handleTabChange = (tabId: string) => {
+  const handleTabChange = (rawTabId: string) => {
+    const tabId =
+      rawTabId === 'jyotish'
+        ? lastJyotishTab
+        : rawTabId === 'karmakanda'
+        ? lastKarmakandaTab
+        : rawTabId;
+
     if ((tabId === 'china17' || tabId === 'phalit') && !isSubscribed) {
       prefetchModal('subscription');
       recordOpenedModal('subscription');
@@ -139,6 +172,13 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
       );
       return;
     }
+
+    if (JYOTISH_TAB_IDS.includes(tabId)) {
+      setLastJyotishTab(tabId);
+    } else if (KARMAKANDA_TAB_IDS.includes(tabId)) {
+      setLastKarmakandaTab(tabId);
+    }
+
     prefetchTab(tabId);
     recordOpenedTab(tabId);
     setVisitedTabs((prev) => (prev.includes(tabId) ? prev : [...prev, tabId]));
@@ -225,6 +265,61 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
 
         {/* Main Content Area (Visited tabs stay mounted for 0ms instant switching) */}
         <main className="flex-1 pb-28 sm:pb-32">
+          {/* Grouped Sub-Menu Bar inside ज्योतिष */}
+          {JYOTISH_TAB_IDS.includes(activeTab) && (
+            <div className="relative z-20 bg-[#1c130b]/95 border-b border-amber-800/50 print:hidden">
+              <div className="max-w-7xl mx-auto px-2.5 sm:px-4 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {JYOTISH_SUBTABS.map((sub) => {
+                  const active = activeTab === sub.id;
+                  return (
+                    <button
+                      key={sub.id}
+                      onPointerDown={() => prefetchTab(sub.id)}
+                      onMouseEnter={() => prefetchTab(sub.id)}
+                      onClick={() => handleTabChange(sub.id)}
+                      className={`shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer active:scale-95 border ${
+                        active
+                          ? 'bg-gradient-to-r from-amber-500 to-amber-400 text-stone-950 border-amber-200 shadow-md'
+                          : 'bg-amber-950/75 text-amber-200/90 border-amber-800/60 hover:bg-amber-900/80 hover:text-amber-50'
+                      }`}
+                    >
+                      <span>{lang === 'ne' ? sub.labelNe : sub.labelEn}</span>
+                      {sub.pro && (
+                        <Crown className={`w-3 h-3 ${active ? 'text-stone-950' : 'text-amber-400'}`} />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Grouped Sub-Menu Bar inside कर्मकाण्ड */}
+          {KARMAKANDA_TAB_IDS.includes(activeTab) && (
+            <div className="relative z-20 bg-[#1c130b]/95 border-b border-orange-800/50 print:hidden">
+              <div className="max-w-7xl mx-auto px-2.5 sm:px-4 py-2 flex items-center justify-center sm:justify-start gap-2 overflow-x-auto no-scrollbar">
+                {KARMAKANDA_SUBTABS.map((sub) => {
+                  const active = activeTab === sub.id;
+                  return (
+                    <button
+                      key={sub.id}
+                      onPointerDown={() => prefetchTab(sub.id)}
+                      onMouseEnter={() => prefetchTab(sub.id)}
+                      onClick={() => handleTabChange(sub.id)}
+                      className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer active:scale-95 border ${
+                        active
+                          ? 'bg-gradient-to-r from-orange-500 to-amber-400 text-stone-950 border-amber-200 shadow-md'
+                          : 'bg-amber-950/75 text-amber-200/90 border-orange-800/60 hover:bg-orange-950/80 hover:text-amber-50'
+                      }`}
+                    >
+                      <span>{lang === 'ne' ? sub.labelNe : sub.labelEn}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className={activeTab === 'home' || activeTab === 'dashboard' ? 'block' : 'hidden print:hidden'}>
             <MobileDashboardGrid
               lang={lang}
@@ -352,6 +447,18 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
               <SectionErrorBoundary lang={lang} onBackHome={() => setActiveTab('home')}>
                 <Suspense fallback={tabFallback}>
                   <MahurLagnaSection lang={lang} />
+                </Suspense>
+              </SectionErrorBoundary>
+            </div>
+          )}
+
+          {visitedTabs.includes('sankalpa') && (
+            <div className={activeTab === 'sankalpa' ? 'block' : 'hidden print:hidden'}>
+              <SectionErrorBoundary lang={lang} onBackHome={() => setActiveTab('home')}>
+                <Suspense fallback={tabFallback}>
+                  <div className="max-w-4xl mx-auto px-3 sm:px-4 py-4">
+                    <SankalpaGenerator lang={lang} />
+                  </div>
                 </Suspense>
               </SectionErrorBoundary>
             </div>
