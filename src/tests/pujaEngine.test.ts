@@ -40,6 +40,7 @@ import {
   buildFullVivahPaddhatiText,
   buildFullHinduVivahDarpanText,
   buildFullBhagavataMahapuranaText,
+  buildFullDeviBhagavataText,
   calculatePanchagavyaQuantities,
   formatAgnisthapanaText,
   formatBhagavadGitaText,
@@ -48,6 +49,7 @@ import {
   formatMandalChakraText,
   formatHinduVivahDarpanText,
   formatBhagavataMahapuranaText,
+  formatDeviBhagavataText,
   formatNagaPujaText,
   formatNavagrahaPujaText,
   formatRudriText,
@@ -63,6 +65,7 @@ import {
   loadMandalChakraChapters,
   loadHinduVivahDarpanChapters,
   loadBhagavataMahapuranaChapters,
+  loadDeviBhagavataChapters,
   loadNagaPujaChapters,
   loadNavagrahaPujaChapters,
   loadPujaChapters,
@@ -1218,4 +1221,208 @@ describe('Puja & Complete 42-Chapter Agnisthapana + Rudri + Durga Saptashati Eng
     expect(bhagavatText).not.toMatch(/[a-zA-Z0-9]/);
     expect(bhagavatText).not.toMatch(/[\u0c80-\u0cff]/);
   }, 20000);
+
+  it('includes 14-section Srimad Devi Bhagavata Mahapurana with Mahatmya, 12 Skandhas Nepali Kathasar, Sanskrit shlokas & Parayana Vidhi', async () => {
+    const chapters = await loadDeviBhagavataChapters();
+    expect(chapters.length).toBe(14);
+    expect(await loadPujaChapters('deviBhagavata')).toEqual(chapters);
+    expect(chapters[0].id).toBe('devi-bhagavata-mahatmya');
+    expect(chapters[13].id).toBe('devi-bhagavata-parayana');
+
+    const fullText = await buildFullDeviBhagavataText();
+    expect(fullText).toBe(formatDeviBhagavataText(chapters));
+    expect(fullText).toContain('सर्वचैतन्यरूपां');
+    expect(fullText).toContain('सर्वमङ्गलमाङ्गल्ये');
+    expect(fullText).toContain('अहमेवासमेवाग्रे');
+    expect(fullText).toContain('नवाह्न');
+    expect(fullText).toContain('मणिद्वीप');
+    expect(fullText).toContain('आवाहनं न जानामि');
+    expect(fullText).not.toContain('**');
+
+    for (const ch of chapters) {
+      expect(ch.blocks.some((b) => b.kind === 'mantra')).toBe(true);
+      expect(ch.blocks.some((b) => b.kind === 'directive')).toBe(true);
+    }
+
+    // Verify Skandha 1 has full 20-Adhyaya Kathavachak narration with >= 10 interleaved Sanskrit shlokas per Adhyaya
+    const skandha1 = chapters.find((c) => c.id === 'devi-bhagavata-skandha-1')!;
+    const adhyayaIndices: number[] = [];
+    skandha1.blocks.forEach((b, idx) => {
+      if (b.kind === 'h3' && b.text.startsWith('अध्याय ')) adhyayaIndices.push(idx);
+    });
+    expect(adhyayaIndices.length).toBe(20);
+
+    for (let i = 0; i < adhyayaIndices.length; i++) {
+      const start = adhyayaIndices[i];
+      const end = i + 1 < adhyayaIndices.length ? adhyayaIndices[i + 1] : skandha1.blocks.length;
+      const slice = skandha1.blocks.slice(start + 1, end);
+      const mantrasInAdhyaya = slice.filter((b) => b.kind === 'mantra').length;
+      expect(mantrasInAdhyaya).toBeGreaterThanOrEqual(10);
+      // No two Sanskrit shlokas stacked consecutively
+      for (let j = 1; j < slice.length; j++) {
+        expect(slice[j - 1].kind === 'mantra' && slice[j].kind === 'mantra').toBe(false);
+      }
+    }
+
+    const skandha1Text = skandha1.blocks.map((b) => b.text).join('\n');
+    expect(skandha1Text).toContain('त्वं स्वाहा त्वं स्वधा');
+    expect(skandha1Text).toContain('तेलको कटोरा');
+    expect(skandha1Text).not.toContain('हाथ');
+    expect(skandha1Text).not.toContain('हमें');
+    expect(skandha1Text).not.toContain('और');
+
+    // Verify Skandha 2 has full 12-Adhyaya Kathavachak narration with >= 10 interleaved Sanskrit shlokas per Adhyaya
+    const skandha2 = chapters.find((c) => c.id === 'devi-bhagavata-skandha-2')!;
+    const sk2Indices: number[] = [];
+    skandha2.blocks.forEach((b, idx) => {
+      if (b.kind === 'h3' && b.text.startsWith('अध्याय ')) sk2Indices.push(idx);
+    });
+    expect(sk2Indices.length).toBe(12);
+
+    for (let i = 0; i < sk2Indices.length; i++) {
+      const start = sk2Indices[i];
+      const end = i + 1 < sk2Indices.length ? sk2Indices[i + 1] : skandha2.blocks.length;
+      const slice = skandha2.blocks.slice(start + 1, end);
+      expect(slice.filter((b) => b.kind === 'mantra').length).toBeGreaterThanOrEqual(10);
+      for (let j = 1; j < slice.length; j++) {
+        expect(slice[j - 1].kind === 'mantra' && slice[j].kind === 'mantra').toBe(false);
+      }
+    }
+
+    const skandha2Text = skandha2.blocks.map((b) => b.text).join('\n');
+    expect(skandha2Text).toContain('भीष्म');
+    expect(skandha2Text).toContain('सर्पसत्र');
+    expect(skandha2Text).toContain('आस्तीको');
+    expect(skandha2Text).not.toContain('बड़ी');
+    expect(skandha2Text).not.toContain('हमारी');
+
+    // Verify Skandha 3 has full 30-Adhyaya Kathavachak narration with >= 10 interleaved Sanskrit shlokas per Adhyaya
+    const skandha3 = chapters.find((c) => c.id === 'devi-bhagavata-skandha-3')!;
+    const sk3Indices: number[] = [];
+    skandha3.blocks.forEach((b, idx) => {
+      if (b.kind === 'h3' && b.text.startsWith('अध्याय ')) sk3Indices.push(idx);
+    });
+    expect(sk3Indices.length).toBe(30);
+
+    for (let i = 0; i < sk3Indices.length; i++) {
+      const start = sk3Indices[i];
+      const end = i + 1 < sk3Indices.length ? sk3Indices[i + 1] : skandha3.blocks.length;
+      const slice = skandha3.blocks.slice(start + 1, end);
+      expect(slice.filter((b) => b.kind === 'mantra').length).toBeGreaterThanOrEqual(10);
+      for (let j = 1; j < slice.length; j++) {
+        expect(slice[j - 1].kind === 'mantra' && slice[j].kind === 'mantra').toBe(false);
+      }
+    }
+
+    const skandha3Text = skandha3.blocks.map((b) => b.text).join('\n');
+    expect(skandha3Text).toContain('मणिद्वीप');
+    expect(skandha3Text).toContain('सुदर्शन');
+    expect(skandha3Text).toContain('शशिकला');
+    expect(skandha3Text).toContain('नवरात्रि');
+    expect(skandha3Text).toContain('विजयादशमी');
+
+    // Guard against duplicate Sanskrit shlokas and duplicate Nepali bhavartha lines across all 14 sections
+    const normalizeText = (s: string) => s.replace(/[\s।॥,;:–\-—]/g, '');
+    const seenMantras = new Set<string>();
+    const seenBhavartha = new Set<string>();
+    for (const ch of chapters) {
+      for (const b of ch.blocks) {
+        if (b.kind === 'mantra') {
+          const normMantra = normalizeText(b.text);
+          expect(seenMantras.has(normMantra), `Duplicate shloka in ${ch.id}: ${b.text}`).toBe(false);
+          seenMantras.add(normMantra);
+        } else if (b.kind === 'directive') {
+          for (const line of b.text.split('\n')) {
+            const match = line.match(/भावार्थ\s*[—–\-:]\s*(.+)/);
+            if (match) {
+              const normBhavartha = normalizeText(match[1].replace(/\(यसरी.*?\)/g, ''));
+              expect(
+                seenBhavartha.has(normBhavartha),
+                `Duplicate bhavartha in ${ch.id}: ${line}`
+              ).toBe(false);
+              seenBhavartha.add(normBhavartha);
+            }
+          }
+        }
+      }
+    }
+
+    // Guard against redundant lead-in prose restating the upcoming Sanskrit shloka's bhavartha
+    const stopwords = new Set([
+      'र','तथा','हो','छन्','छ','थियो','थिए','गरे','भन्ने','भनी','भन्नुभयो','उहाँले','तिनी','यो','त्यो',
+      'त्यसै','त्यसरी','अनि','अब','पनि','नै','की','को','का','मा','ले','लाई','बाट','द्वारा','गर्नुभयो','गरिन्',
+      'भए','भइन्','भएको','गरेर','गर्दै','हुनुहुन्छ','हुन्थ्यो','हुन्','गर्न','गर्ने','लागि','साथ','सबै','सब',
+      'कुनै','आफ्नो','आफ्ना','हे','प्यारा','भक्तजनहरू','अध्याय','तर','जब','तब','यस','उहाँ','उनले','तिमी',
+      'म','हामी','हामीलाई','उनको','उनी','भने','भएकी','गर्दा','गरेको','गर्नु','एक','तिनले','तपाईं','मेरो','तिम्रो','भएर','गर'
+    ]);
+    const contentTokens = (s: string) =>
+      s
+        .replace(/[।॥,;:–\-—"'“”‘’()?!\n]/g, ' ')
+        .split(/\s+/)
+        .filter((w) => w.length >= 2 && !stopwords.has(w));
+    for (const sk of [skandha1, skandha2, skandha3]) {
+      for (let i = 0; i < sk.blocks.length; i++) {
+        if (sk.blocks[i].kind !== 'mantra') continue;
+        const prev = sk.blocks[i - 1]?.kind === 'directive' ? sk.blocks[i - 1].text : '';
+        const leadIn = prev.split(/\n\n+/).pop() || '';
+        const next = sk.blocks[i + 1]?.kind === 'directive' ? sk.blocks[i + 1].text : '';
+        const bMatch = next.match(/भावार्थ\s*[—–\-:]\s*([^\n]+)/);
+        const bhavartha = bMatch ? bMatch[1].replace(/\(यसरी.*?\)/g, '') : '';
+        const tL = new Set(contentTokens(leadIn));
+        const tB = new Set(contentTokens(bhavartha));
+        const shared = [...tB].filter((w) => tL.has(w));
+        const overlapRatio = tB.size > 0 ? shared.length / tB.size : 0;
+        expect(
+          overlapRatio >= 0.35 || shared.length >= 3,
+          `Lead-in repeats bhavartha in ${sk.id}: [${shared.join(', ')}] L="${leadIn}" B="${bhavartha}"`
+        ).toBe(false);
+      }
+    }
+
+    // Guard enrichment completeness (दृष्टान्त, उपकथा, दैनिक जीवनका शिक्षा, भजन) in every Adhyaya
+    // and ensure no Aarti cues, rest/break cues, Q&A question blocks, or Hindi filler words exist
+    const requiredSections = ['दृष्टान्त', 'उपकथा', 'दैनिक जीवनका शिक्षा', 'भजन'];
+    const forbiddenMarkers = ['आरती', 'विश्राम सङ्केत', 'विश्राम संकेत', 'प्रश्नोत्तर', 'ब्रेक'];
+    const hindiFillerRegex =
+      /(^|[\s।॥,;:–\-—"'“”‘’()?!])(हाथ|हाथमा|हमें|और|बड़ी|हमारी|कोई|चाहिए|करना|कौन)(?=$|[\s।॥,;:–\-—"'“”‘’()?!])/u;
+
+    for (const [sk, expectedCount] of [
+      [skandha1, 20],
+      [skandha2, 12],
+      [skandha3, 30],
+    ] as const) {
+      const adhyayaIndices: number[] = [];
+      sk.blocks.forEach((b, idx) => {
+        if (b.kind === 'h3' && b.text.startsWith('अध्याय ')) {
+          adhyayaIndices.push(idx);
+        }
+      });
+      expect(adhyayaIndices.length, `Unexpected Adhyaya count in ${sk.id}`).toBe(expectedCount);
+
+      for (let a = 0; a < adhyayaIndices.length; a++) {
+        const start = adhyayaIndices[a];
+        const end = a + 1 < adhyayaIndices.length ? adhyayaIndices[a + 1] : sk.blocks.length;
+        const slice = sk.blocks.slice(start, end);
+        const h4Texts = slice.filter((b) => b.kind === 'h4').map((b) => b.text.trim());
+        for (const req of requiredSections) {
+          expect(
+            h4Texts.some((t) => t.startsWith(req)),
+            `Missing "${req}" h4 section in ${sk.id} Adhyaya ${a + 1}`
+          ).toBe(true);
+        }
+        const sliceText = slice.map((b) => b.text).join('\n');
+        for (const forbidden of forbiddenMarkers) {
+          expect(
+            sliceText.includes(forbidden),
+            `Forbidden marker "${forbidden}" found in ${sk.id} Adhyaya ${a + 1}`
+          ).toBe(false);
+        }
+        const hindiMatch = sliceText.match(hindiFillerRegex);
+        expect(
+          hindiMatch,
+          `Hindi filler word "${hindiMatch?.[2]}" found in ${sk.id} Adhyaya ${a + 1}`
+        ).toBeNull();
+      }
+    }
+  });
 });
