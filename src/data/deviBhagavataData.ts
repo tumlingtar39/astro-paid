@@ -7,6 +7,7 @@ import { DEVI_BHAGAVATA_SKANDHA_2_CHAPTER } from './deviBhagavataSkandha2Data';
 import { DEVI_BHAGAVATA_SKANDHA_2_ENRICHMENT } from './deviBhagavataSkandha2Enrichment';
 import { DEVI_BHAGAVATA_SKANDHA_3_CHAPTER } from './deviBhagavataSkandha3Data';
 import { DEVI_BHAGAVATA_SKANDHA_4_CHAPTER } from './deviBhagavataSkandha4Data';
+import { DEVI_BHAGAVATA_SKANDHA_5_CHAPTER } from './deviBhagavataSkandha5Data';
 
 const ENRICHED_SKANDHA_2_CHAPTER: AgnisthapanaChapter = {
   ...DEVI_BHAGAVATA_SKANDHA_2_CHAPTER,
@@ -79,31 +80,7 @@ export const DEVI_BHAGAVATA_CHAPTERS: AgnisthapanaChapter[] = [
   ENRICHED_SKANDHA_2_CHAPTER,
   DEVI_BHAGAVATA_SKANDHA_3_CHAPTER,
   DEVI_BHAGAVATA_SKANDHA_4_CHAPTER,
-  {
-    id: 'devi-bhagavata-skandha-5',
-    title: '५. पञ्चम स्कन्ध कथासार (३५ अध्याय) — महिषासुर एवं शुम्भ–निशुम्भ वध',
-    blocks: [
-      { kind: 'h3', text: '॥ अथ पञ्चमः स्कन्धः — श्रीमद्भगवती दुर्गा विजयगाथा ॥' },
-      {
-        kind: 'mantra',
-        text: 'शरणागतदीनार्तपरित्राणपरायणे ।\nसर्वस्यार्तिहरे देवि नारायणि नमोऽस्तु ते ॥',
-      },
-      {
-        kind: 'directive',
-        text: 'नेपाली भावार्थ — शरणागत दीन–दुःखीहरूको रक्षामा सधैँ तत्पर रहने र सबैको पीडा हरण गर्ने हे नारायणी देवी! हजुरलाई नमस्कार छ।',
-      },
-      { kind: 'h4', text: 'नेपाली कथासार (अध्याय १–३५)' },
-      {
-        kind: 'directive',
-        text: 'पञ्चम स्कन्ध शक्ति–भक्ति र देवीचरित्रको अत्यन्त तेजस्वी र लोकप्रिय भाग हो। यसमा इन्द्र र वृत्रासुरको पूर्वप्रसंगपछि दैत्य महिषासुरले स्वर्गमाथि आक्रमण गरी देवताहरूलाई विस्थापित गरेको कथा छ। सब देवताहरूका सामूहिक तेजबाट अष्टादशभुजा भगवती महालक्ष्मी/दुर्गा प्रकट हुनुभयो। देवताहरूले आ–आफ्ना अस्त्र–शस्त्र समर्पण गरेपछि भगवतीले सिंहमा चढेर रणभूमिमा महिषासुर, चिक्षुर र चामर आदि असुरहरूको संहार गर्नुभयो।\n\nदोस्रो भागमा शुम्भ र निशुम्भ दैत्यहरूले त्रिलोक जितेपछि हिमालयमा देवगणले भगवतीको स्तुति गरे। पार्वतीको शरीरबाट कौशिकी (अम्बिका) प्रकट हुनुभयो। उहाँले चण्ड–मुण्ड (जसबाट कालिका चामुण्डा नाम रह्यो), महामायावी रक्तबीज र अन्त्यमा निशुम्भ एवं शुम्भको वध गरी इन्द्रादि देवताहरूलाई पुनः स्वर्गराज्य फिर्ता दिनुभयो। यही स्कन्धमा राजा सुरथ र समाधि वैश्यले सुमेधा मुनिबाट भगवतीको उपासना पाएर मनोवाञ्छित राज्य र ज्ञान–मोक्ष प्राप्त गरेको सन्देश पनि आउँछ।',
-      },
-      { kind: 'h4', text: 'आध्यात्मिक सन्देश' },
-      {
-        kind: 'directive',
-        text: 'सङ्गठित शुभशक्ति र निस्वार्थ साधनाको अगाडि अहङ्कार (महिषासुर) र अनन्त इच्छाहरू (रक्तबीज) को नाश निश्चित छ।',
-      },
-    ],
-  },
+  DEVI_BHAGAVATA_SKANDHA_5_CHAPTER,
   {
     id: 'devi-bhagavata-skandha-6',
     title: '६. षष्ठ स्कन्ध कथासार (३१ अध्याय) — वृत्रासुर, हरिश्चन्द्र एवं नारद–मोह',
