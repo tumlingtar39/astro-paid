@@ -3,10 +3,11 @@ import { Navbar } from './components/Navbar';
 import { AccessibilityProvider, useAccessibility, ThemeProvider, useTheme } from './context/AppSettingsContext';
 import { AuthProvider } from './context/AuthContext';
 import { KundaliInput, KundaliResult, Language } from './types';
-import { Sparkles, Loader2, Crown } from 'lucide-react';
+import { Sparkles, Loader2, Crown, ArrowLeft, LayoutGrid } from 'lucide-react';
 import { SubscriptionProvider, useSubscription } from './context/SubscriptionContext';
 import { DeviceAuthGate } from './components/license/DeviceAuthGate';
 import { MobileDashboardGrid } from './components/dashboard/MobileDashboardGrid';
+import { JyotishGridMenu, JYOTISH_GRID_ITEMS } from './components/dashboard/JyotishGridMenu';
 import { SectionErrorBoundary } from './components/common/ErrorBoundaries';
 import { OfflineIndicator, PwaUpdatePrompt } from './components/common/PwaOfflineWidgets';
 import { lazyWithRetry } from './utils/lazyWithRetry';
@@ -94,24 +95,13 @@ registerTabPreloader('mantra', () => MantraSection.preload());
 registerTabPreloader('puja', () => PujaSection.preload());
 registerTabPreloader('path', () => PujaSection.preload());
 
-const JYOTISH_SUBTABS = [
-  { id: 'kundali', labelNe: 'कुण्डली', labelEn: 'Kundali', pro: false },
-  { id: 'dasha', labelNe: 'दशा', labelEn: 'Dasha', pro: false },
-  { id: 'china17', labelNe: 'पूरा चिना', labelEn: '17 Cheena', pro: true },
-  { id: 'phalit', labelNe: 'फलित', labelEn: 'Phalit', pro: true },
-  { id: 'milan', labelNe: 'मिलान', labelEn: 'Milan', pro: false },
-  { id: 'rashifal', labelNe: 'पञ्चाङ्ग र राशिफल', labelEn: 'Panchang & Rashifal', pro: false },
-  { id: 'numerology', labelNe: 'अंक ज्योतिष', labelEn: 'Numerology', pro: false },
-  { id: 'vastu', labelNe: 'वास्तु', labelEn: 'Vastu', pro: false },
-];
-
 const KARMAKANDA_SUBTABS = [
   { id: 'puja', labelNe: 'पूजा / संस्कार विधि', labelEn: 'Puja & Rituals' },
   { id: 'mahur', labelNe: 'माहुर / लग्न लेखन', labelEn: 'Mahur / Lagna' },
   { id: 'sankalpa', labelNe: 'नित्य / बृहत् संकल्प', labelEn: 'Sankalpa' },
 ];
 
-const JYOTISH_TAB_IDS = [...JYOTISH_SUBTABS.map((t) => t.id), 'assistant'];
+const JYOTISH_TAB_IDS = [...JYOTISH_GRID_ITEMS.map((t) => t.id), 'assistant'];
 const KARMAKANDA_TAB_IDS = KARMAKANDA_SUBTABS.map((t) => t.id);
 
 interface MainAppContentProps {
@@ -157,7 +147,7 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
   const handleTabChange = (rawTabId: string) => {
     const tabId =
       rawTabId === 'jyotish'
-        ? lastJyotishTab
+        ? 'jyotish'
         : rawTabId === 'karmakanda'
         ? lastKarmakandaTab
         : rawTabId;
@@ -265,34 +255,52 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
 
         {/* Main Content Area (Visited tabs stay mounted for 0ms instant switching) */}
         <main className="flex-1 pb-28 sm:pb-32">
-          {/* Grouped Sub-Menu Bar inside ज्योतिष */}
-          {JYOTISH_TAB_IDS.includes(activeTab) && (
-            <div className="relative z-20 bg-[#1c130b]/95 border-b border-amber-800/50 print:hidden">
-              <div className="max-w-7xl mx-auto px-2.5 sm:px-4 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                {JYOTISH_SUBTABS.map((sub) => {
-                  const active = activeTab === sub.id;
-                  return (
-                    <button
-                      key={sub.id}
-                      onPointerDown={() => prefetchTab(sub.id)}
-                      onMouseEnter={() => prefetchTab(sub.id)}
-                      onClick={() => handleTabChange(sub.id)}
-                      className={`shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer active:scale-95 border ${
-                        active
-                          ? 'bg-gradient-to-r from-amber-500 to-amber-400 text-stone-950 border-amber-200 shadow-md'
-                          : 'bg-amber-950/75 text-amber-200/90 border-amber-800/60 hover:bg-amber-900/80 hover:text-amber-50'
+          {/* Contextual Return-to-Grid Bar inside any Jyotish sub-section */}
+          {JYOTISH_TAB_IDS.includes(activeTab) && (() => {
+            const activeMeta = JYOTISH_GRID_ITEMS.find((item) => item.id === activeTab);
+            return (
+              <div
+                className={`relative z-20 border-b print:hidden transition-colors ${
+                  isDark
+                    ? 'bg-[#1c130b]/95 border-amber-800/50 text-amber-100'
+                    : 'bg-[#fcfaf6]/95 border-stone-200 text-stone-800'
+                }`}
+              >
+                <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2 flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange('jyotish')}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition-all cursor-pointer active:scale-95 min-h-[38px] focus-visible:outline-none focus-visible:ring-2 ${
+                      isDark
+                        ? 'bg-amber-950/80 hover:bg-amber-900/80 border-amber-700/60 text-amber-100 focus-visible:ring-amber-400'
+                        : 'bg-white hover:bg-stone-100 border-stone-300 text-[#8b1d1d] focus-visible:ring-[#8b1d1d]'
+                    }`}
+                  >
+                    <ArrowLeft className="w-4 h-4 shrink-0" />
+                    <LayoutGrid className="w-3.5 h-3.5 shrink-0 opacity-80" />
+                    <span>{lang === 'ne' ? 'ज्योतिष ग्रिड' : 'Jyotish Grid'}</span>
+                  </button>
+
+                  {activeMeta && (
+                    <div
+                      className={`text-xs sm:text-sm font-semibold truncate flex items-center gap-1.5 ${
+                        isDark ? 'text-amber-200/85' : 'text-stone-600'
                       }`}
                     >
-                      <span>{lang === 'ne' ? sub.labelNe : sub.labelEn}</span>
-                      {sub.pro && (
-                        <Crown className={`w-3 h-3 ${active ? 'text-stone-950' : 'text-amber-400'}`} />
-                      )}
-                    </button>
-                  );
-                })}
+                      <span className="truncate font-serif font-bold">
+                        {lang === 'ne' ? activeMeta.titleNe : activeMeta.titleEn}
+                      </span>
+                      <span aria-hidden="true" className="opacity-50">·</span>
+                      <span className="text-[11px] sm:text-xs shrink-0 inline-flex items-center gap-1 opacity-80">
+                        {activeMeta.pro && <Crown className="w-3 h-3 text-amber-500" />}
+                        {lang === 'ne' ? activeMeta.metaNe : activeMeta.metaEn}
+                      </span>
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* Grouped Sub-Menu Bar inside कर्मकाण्ड */}
           {KARMAKANDA_TAB_IDS.includes(activeTab) && (
@@ -335,6 +343,16 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
                 recordOpenedModal('subscription');
                 openSubscriptionModal();
               }}
+            />
+          </div>
+
+          <div className={activeTab === 'jyotish' ? 'block' : 'hidden print:hidden'}>
+            <JyotishGridMenu
+              lang={lang}
+              lastActiveTab={lastJyotishTab}
+              isSubscribed={isSubscribed}
+              onSelectTab={handleTabChange}
+              onBackHome={() => handleTabChange('home')}
             />
           </div>
 
