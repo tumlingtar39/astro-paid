@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { Navbar } from './components/Navbar';
 import { AccessibilityProvider, useAccessibility, ThemeProvider, useTheme } from './context/AppSettingsContext';
 import { AuthProvider } from './context/AuthContext';
@@ -12,6 +12,7 @@ import { SectionErrorBoundary } from './components/common/ErrorBoundaries';
 import { OfflineIndicator, PwaUpdatePrompt } from './components/common/PwaOfflineWidgets';
 import { lazyWithRetry } from './utils/lazyWithRetry';
 import type { PujaSubMenu } from './utils/pujaEngine';
+import { useBackButtonHandler } from './utils/backNavigation';
 import {
   scheduleIdlePrefetch,
   prefetchModal,
@@ -110,12 +111,13 @@ interface MainAppContentProps {
 }
 
 function LazyAccessibilityModal({ lang, onLanguageChange }: { lang: Language; onLanguageChange: (l: Language) => void }) {
-  const { isSettingsOpen } = useAccessibility();
+  const { isSettingsOpen, closeSettings } = useAccessibility();
   useEffect(() => {
     if (isSettingsOpen) {
       recordOpenedModal('settings');
     }
   }, [isSettingsOpen]);
+  useBackButtonHandler(isSettingsOpen, () => closeSettings(), 60, 'settings-modal');
   if (!isSettingsOpen) return null;
   return (
     <SectionErrorBoundary lang={lang}>
@@ -137,12 +139,33 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
     key: number;
   }>({ subMenu: null, key: 0 });
   const { isDark } = useTheme();
-  const { isSubscribed, isModalOpen, openSubscriptionModal } = useSubscription();
+  const { isSubscribed, isModalOpen, openSubscriptionModal, closeSubscriptionModal } = useSubscription();
+  const tabHistoryRef = useRef<string[]>([]);
 
   // Warm up lazy tab chunks in background right after initial paint so any tap opens instantaneously
   useEffect(() => {
     return scheduleIdlePrefetch();
   }, []);
+
+  const pushTabHistory = (fromTab: string, toTab: string) => {
+    const isToHome = toTab === 'home' || toTab === 'dashboard';
+    if (isToHome) {
+      tabHistoryRef.current = [];
+      return;
+    }
+    if (fromTab === toTab) return;
+    const isFromHome = fromTab === 'home' || fromTab === 'dashboard';
+    const nextHist = tabHistoryRef.current.filter((t) => t !== toTab);
+    if (!isFromHome && nextHist[nextHist.length - 1] !== fromTab) {
+      nextHist.push(fromTab);
+    } else if (isFromHome && nextHist.length === 0) {
+      nextHist.push('home');
+    }
+    if (nextHist.length > 20) {
+      nextHist.splice(0, nextHist.length - 20);
+    }
+    tabHistoryRef.current = nextHist;
+  };
 
   const handleTabChange = (rawTabId: string) => {
     const tabId =
@@ -169,6 +192,7 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
       setLastKarmakandaTab(tabId);
     }
 
+    pushTabHistory(activeTab, tabId);
     prefetchTab(tabId);
     recordOpenedTab(tabId);
     setVisitedTabs((prev) => (prev.includes(tabId) ? prev : [...prev, tabId]));
@@ -176,12 +200,39 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
   };
 
   const handleOpenPathBook = (subMenu: PujaSubMenu | null) => {
+    pushTabHistory(activeTab, 'path');
     prefetchTab('path');
     recordOpenedTab('path');
     setVisitedTabs((prev) => (prev.includes('path') ? prev : [...prev, 'path']));
     setPathSubMenuRequest((prev) => ({ subMenu, key: prev.key + 1 }));
     setActiveTab('path');
   };
+
+  const handleSystemBack = (): boolean => {
+    const isCurrentJyotishTool = JYOTISH_TAB_IDS.includes(activeTab);
+    let prevTab: string | undefined;
+    while (tabHistoryRef.current.length > 0) {
+      const candidate = tabHistoryRef.current.pop();
+      if (candidate && candidate !== activeTab) {
+        prevTab = candidate;
+        break;
+      }
+    }
+    if (!prevTab) {
+      prevTab = isCurrentJyotishTool ? 'jyotish' : 'home';
+    }
+    const goingHome = prevTab === 'home' || prevTab === 'dashboard';
+    if (goingHome) {
+      tabHistoryRef.current = [];
+    }
+    setActiveTab(prevTab);
+    return !goingHome;
+  };
+
+  const isAwayFromHome = activeTab !== 'home' && activeTab !== 'dashboard';
+  useBackButtonHandler(isAwayFromHome, handleSystemBack, 10, activeTab);
+  useBackButtonHandler(isModalOpen, () => closeSubscriptionModal(), 60, 'subscription-modal');
+  useBackButtonHandler(showVisitingCardModal, () => setShowVisitingCardModal(false), 60, 'visiting-card-modal');
 
   // Synchronized active Kundali across sections
   const [activeKundali, setActiveKundali] = useState<KundaliResult | null>(() => {
@@ -358,7 +409,7 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
 
           {visitedTabs.includes('kundali') && (
             <div className={activeTab === 'kundali' ? 'block' : 'hidden print:hidden'}>
-              <SectionErrorBoundary lang={lang} onBackHome={() => setActiveTab('home')}>
+              <SectionErrorBoundary lang={lang} onBackHome={() => handleTabChange('home')}>
                 <Suspense fallback={tabFallback}>
                   <BasicKundaliSection
                     lang={lang}
@@ -375,7 +426,7 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
 
           {visitedTabs.includes('dasha') && (
             <div className={activeTab === 'dasha' ? 'block' : 'hidden print:hidden'}>
-              <SectionErrorBoundary lang={lang} onBackHome={() => setActiveTab('home')}>
+              <SectionErrorBoundary lang={lang} onBackHome={() => handleTabChange('home')}>
                 <Suspense fallback={tabFallback}>
                   <DashaSection
                     lang={lang}
@@ -391,7 +442,7 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
 
           {visitedTabs.includes('china17') && (
             <div className={activeTab === 'china17' ? 'block' : 'hidden print:hidden'}>
-              <SectionErrorBoundary lang={lang} onBackHome={() => setActiveTab('home')}>
+              <SectionErrorBoundary lang={lang} onBackHome={() => handleTabChange('home')}>
                 <Suspense fallback={tabFallback}>
                   <KundaliSection
                     lang={lang}
@@ -407,7 +458,7 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
 
           {visitedTabs.includes('phalit') && (
             <div className={activeTab === 'phalit' ? 'block' : 'hidden print:hidden'}>
-              <SectionErrorBoundary lang={lang} onBackHome={() => setActiveTab('home')}>
+              <SectionErrorBoundary lang={lang} onBackHome={() => handleTabChange('home')}>
                 <Suspense fallback={tabFallback}>
                   <YearlyPhalitSection
                     lang={lang}
@@ -422,7 +473,7 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
 
           {visitedTabs.includes('milan') && (
             <div className={activeTab === 'milan' ? 'block' : 'hidden print:hidden'}>
-              <SectionErrorBoundary lang={lang} onBackHome={() => setActiveTab('home')}>
+              <SectionErrorBoundary lang={lang} onBackHome={() => handleTabChange('home')}>
                 <Suspense fallback={tabFallback}>
                   <KundaliMilanSection lang={lang} />
                 </Suspense>
@@ -432,7 +483,7 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
 
           {visitedTabs.includes('numerology') && (
             <div className={activeTab === 'numerology' ? 'block' : 'hidden print:hidden'}>
-              <SectionErrorBoundary lang={lang} onBackHome={() => setActiveTab('home')}>
+              <SectionErrorBoundary lang={lang} onBackHome={() => handleTabChange('home')}>
                 <Suspense fallback={tabFallback}>
                   <NumerologySection lang={lang} />
                 </Suspense>
@@ -442,7 +493,7 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
 
           {visitedTabs.includes('vastu') && (
             <div className={activeTab === 'vastu' ? 'block' : 'hidden print:hidden'}>
-              <SectionErrorBoundary lang={lang} onBackHome={() => setActiveTab('home')}>
+              <SectionErrorBoundary lang={lang} onBackHome={() => handleTabChange('home')}>
                 <Suspense fallback={tabFallback}>
                   <VastuSection lang={lang} />
                 </Suspense>
@@ -452,7 +503,7 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
 
           {visitedTabs.includes('rashifal') && (
             <div className={activeTab === 'rashifal' ? 'block' : 'hidden print:hidden'}>
-              <SectionErrorBoundary lang={lang} onBackHome={() => setActiveTab('home')}>
+              <SectionErrorBoundary lang={lang} onBackHome={() => handleTabChange('home')}>
                 <Suspense fallback={tabFallback}>
                   <DailyRashifalSection lang={lang} />
                 </Suspense>
@@ -462,7 +513,7 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
 
           {visitedTabs.includes('mahur') && (
             <div className={activeTab === 'mahur' ? 'block' : 'hidden print:hidden'}>
-              <SectionErrorBoundary lang={lang} onBackHome={() => setActiveTab('home')}>
+              <SectionErrorBoundary lang={lang} onBackHome={() => handleTabChange('home')}>
                 <Suspense fallback={tabFallback}>
                   <MahurLagnaSection lang={lang} />
                 </Suspense>
@@ -472,7 +523,7 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
 
           {visitedTabs.includes('sankalpa') && (
             <div className={activeTab === 'sankalpa' ? 'block' : 'hidden print:hidden'}>
-              <SectionErrorBoundary lang={lang} onBackHome={() => setActiveTab('home')}>
+              <SectionErrorBoundary lang={lang} onBackHome={() => handleTabChange('home')}>
                 <Suspense fallback={tabFallback}>
                   <div className="max-w-4xl mx-auto px-3 sm:px-4 py-4">
                     <SankalpaGenerator lang={lang} />
@@ -484,7 +535,7 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
 
           {visitedTabs.includes('gotrawali') && (
             <div className={activeTab === 'gotrawali' ? 'block' : 'hidden print:hidden'}>
-              <SectionErrorBoundary lang={lang} onBackHome={() => setActiveTab('home')}>
+              <SectionErrorBoundary lang={lang} onBackHome={() => handleTabChange('home')}>
                 <Suspense fallback={tabFallback}>
                   <GotrawaliSection lang={lang} />
                 </Suspense>
@@ -494,7 +545,7 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
 
           {visitedTabs.includes('mantra') && (
             <div className={activeTab === 'mantra' ? 'block' : 'hidden print:hidden'}>
-              <SectionErrorBoundary lang={lang} onBackHome={() => setActiveTab('home')}>
+              <SectionErrorBoundary lang={lang} onBackHome={() => handleTabChange('home')}>
                 <Suspense fallback={tabFallback}>
                   <MantraSection lang={lang} />
                 </Suspense>
@@ -504,13 +555,13 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
 
           {visitedTabs.includes('puja') && (
             <div className={activeTab === 'puja' ? 'block' : 'hidden print:hidden'}>
-              <SectionErrorBoundary lang={lang} onBackHome={() => setActiveTab('home')}>
+              <SectionErrorBoundary lang={lang} onBackHome={() => handleTabChange('home')}>
                 <Suspense fallback={tabFallback}>
                   <PujaSection
                     lang={lang}
                     scope="karma"
                     isVisible={activeTab === 'puja'}
-                    onBackHome={() => setActiveTab('home')}
+                    onBackHome={() => handleTabChange('home')}
                   />
                 </Suspense>
               </SectionErrorBoundary>
@@ -519,7 +570,7 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
 
           {visitedTabs.includes('path') && (
             <div className={activeTab === 'path' ? 'block' : 'hidden print:hidden'}>
-              <SectionErrorBoundary lang={lang} onBackHome={() => setActiveTab('home')}>
+              <SectionErrorBoundary lang={lang} onBackHome={() => handleTabChange('home')}>
                 <Suspense fallback={tabFallback}>
                   <PujaSection
                     lang={lang}
@@ -527,7 +578,7 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
                     initialSubMenu={pathSubMenuRequest.subMenu}
                     navigationKey={pathSubMenuRequest.key}
                     isVisible={activeTab === 'path'}
-                    onBackHome={() => setActiveTab('home')}
+                    onBackHome={() => handleTabChange('home')}
                   />
                 </Suspense>
               </SectionErrorBoundary>
@@ -536,7 +587,7 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
 
           {visitedTabs.includes('assistant') && (
             <div className={activeTab === 'assistant' ? 'block' : 'hidden print:hidden'}>
-              <SectionErrorBoundary lang={lang} onBackHome={() => setActiveTab('home')}>
+              <SectionErrorBoundary lang={lang} onBackHome={() => handleTabChange('home')}>
                 <Suspense fallback={tabFallback}>
                   <ChatAssistant lang={lang} />
                 </Suspense>
