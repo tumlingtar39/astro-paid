@@ -1371,6 +1371,181 @@ describe('Puja & Complete 42-Chapter Agnisthapana + Rudri + Durga Saptashati Eng
     expect(skandha5Text).toContain('शुम्भ');
     expect(skandha5Text).toContain('सुरथ');
 
+    // Verify Skandha 6 has full 31-Adhyaya Kathavachak narration with >= 10 interleaved Sanskrit shlokas per Adhyaya
+    const skandha6 = chapters.find((c) => c.id === 'devi-bhagavata-skandha-6')!;
+    const sk6Indices: number[] = [];
+    skandha6.blocks.forEach((b, idx) => {
+      if (b.kind === 'h3' && b.text.startsWith('अध्याय ')) sk6Indices.push(idx);
+    });
+    expect(sk6Indices.length).toBe(31);
+
+    for (let i = 0; i < sk6Indices.length; i++) {
+      const start = sk6Indices[i];
+      const end = i + 1 < sk6Indices.length ? sk6Indices[i + 1] : skandha6.blocks.length;
+      const slice = skandha6.blocks.slice(start + 1, end);
+      expect(slice.filter((b) => b.kind === 'mantra').length).toBeGreaterThanOrEqual(10);
+      for (let j = 1; j < slice.length; j++) {
+        expect(slice[j - 1].kind === 'mantra' && slice[j].kind === 'mantra').toBe(false);
+      }
+    }
+
+    const skandha6Text = skandha6.blocks.map((b) => b.text).join('\n');
+    expect(skandha6Text).toContain('वृत्रासुर');
+    expect(skandha6Text).toContain('दधीचि');
+    expect(skandha6Text).toContain('नहुष');
+    expect(skandha6Text).toContain('हरिश्चन्द्र');
+    expect(skandha6Text).toContain('सौभाग्यवती');
+
+    // Verify Skandha 7 has full 40-Adhyaya Kathavachak narration with >= 10 interleaved Sanskrit shlokas per Adhyaya
+    const skandha7 = chapters.find((c) => c.id === 'devi-bhagavata-skandha-7')!;
+    const sk7Indices: number[] = [];
+    skandha7.blocks.forEach((b, idx) => {
+      if (b.kind === 'h3' && b.text.startsWith('अध्याय ')) sk7Indices.push(idx);
+    });
+    expect(sk7Indices.length).toBe(40);
+
+    for (let i = 0; i < sk7Indices.length; i++) {
+      const start = sk7Indices[i];
+      const end = i + 1 < sk7Indices.length ? sk7Indices[i + 1] : skandha7.blocks.length;
+      const slice = skandha7.blocks.slice(start + 1, end);
+      expect(slice.filter((b) => b.kind === 'mantra').length).toBeGreaterThanOrEqual(10);
+      for (let j = 1; j < slice.length; j++) {
+        expect(slice[j - 1].kind === 'mantra' && slice[j].kind === 'mantra').toBe(false);
+      }
+    }
+
+    const skandha7Text = skandha7.blocks.map((b) => b.text).join('\n');
+    expect(skandha7Text).toContain('सुकन्या');
+    expect(skandha7Text).toContain('शाकम्भरी');
+    expect(skandha7Text).toContain('दुर्गमासुर');
+    expect(skandha7Text).toContain('दशमहाविद्या');
+    expect(skandha7Text).toContain('देवीगीता');
+
+    // Verify Skandha 8 has full 24-Adhyaya Kathavachak narration with >= 10 interleaved Sanskrit shlokas per Adhyaya
+    const skandha8 = chapters.find((c) => c.id === 'devi-bhagavata-skandha-8')!;
+    const sk8Indices: number[] = [];
+    skandha8.blocks.forEach((b, idx) => {
+      if (b.kind === 'h3' && b.text.startsWith('अध्याय ')) sk8Indices.push(idx);
+    });
+    expect(sk8Indices.length).toBe(24);
+
+    for (let i = 0; i < sk8Indices.length; i++) {
+      const start = sk8Indices[i];
+      const end = i + 1 < sk8Indices.length ? sk8Indices[i + 1] : skandha8.blocks.length;
+      const slice = skandha8.blocks.slice(start + 1, end);
+      expect(slice.filter((b) => b.kind === 'mantra').length).toBeGreaterThanOrEqual(10);
+      for (let j = 1; j < slice.length; j++) {
+        expect(slice[j - 1].kind === 'mantra' && slice[j].kind === 'mantra').toBe(false);
+      }
+    }
+
+    const skandha8Text = skandha8.blocks.map((b) => b.text).join('\n');
+    expect(skandha8Text).toContain('प्रियव्रत');
+    expect(skandha8Text).toContain('सुमेरु');
+    expect(skandha8Text).toContain('जम्बूद्वीप');
+    expect(skandha8Text).toContain('हिमवत्खण्ड');
+    expect(skandha8Text).toContain('नवग्रह');
+
+    // Verify Skandha 9 has full 50-Adhyaya Kathavachak narration with >= 10 interleaved Sanskrit shlokas per Adhyaya
+    const skandha9 = chapters.find((c) => c.id === 'devi-bhagavata-skandha-9')!;
+    const sk9Indices: number[] = [];
+    skandha9.blocks.forEach((b, idx) => {
+      if (b.kind === 'h3' && b.text.startsWith('अध्याय ')) sk9Indices.push(idx);
+    });
+    expect(sk9Indices.length).toBe(50);
+
+    for (let i = 0; i < sk9Indices.length; i++) {
+      const start = sk9Indices[i];
+      const end = i + 1 < sk9Indices.length ? sk9Indices[i + 1] : skandha9.blocks.length;
+      const slice = skandha9.blocks.slice(start + 1, end);
+      expect(slice.filter((b) => b.kind === 'mantra').length).toBeGreaterThanOrEqual(10);
+      for (let j = 1; j < slice.length; j++) {
+        expect(slice[j - 1].kind === 'mantra' && slice[j].kind === 'mantra').toBe(false);
+      }
+    }
+
+    const skandha9Text = skandha9.blocks.map((b) => b.text).join('\n');
+    expect(skandha9Text).toContain('पञ्चप्रकृति');
+    expect(skandha9Text).toContain('तुलसी');
+    expect(skandha9Text).toContain('शङ्खचूड');
+    expect(skandha9Text).toContain('सावित्री');
+    expect(skandha9Text).toContain('मङ्गलचण्डिका');
+
+    // Verify Skandha 10 has full 13-Adhyaya Kathavachak narration with >= 10 interleaved Sanskrit shlokas per Adhyaya
+    const skandha10 = chapters.find((c) => c.id === 'devi-bhagavata-skandha-10')!;
+    const sk10Indices: number[] = [];
+    skandha10.blocks.forEach((b, idx) => {
+      if (b.kind === 'h3' && b.text.startsWith('अध्याय ')) sk10Indices.push(idx);
+    });
+    expect(sk10Indices.length).toBe(13);
+
+    for (let i = 0; i < sk10Indices.length; i++) {
+      const start = sk10Indices[i];
+      const end = i + 1 < sk10Indices.length ? sk10Indices[i + 1] : skandha10.blocks.length;
+      const slice = skandha10.blocks.slice(start + 1, end);
+      expect(slice.filter((b) => b.kind === 'mantra').length).toBeGreaterThanOrEqual(10);
+      for (let j = 1; j < slice.length; j++) {
+        expect(slice[j - 1].kind === 'mantra' && slice[j].kind === 'mantra').toBe(false);
+      }
+    }
+
+    const skandha10Text = skandha10.blocks.map((b) => b.text).join('\n');
+    expect(skandha10Text).toContain('स्वायम्भुव');
+    expect(skandha10Text).toContain('विन्ध्य');
+    expect(skandha10Text).toContain('अगस्त्य');
+    expect(skandha10Text).toContain('अरुणासुर');
+    expect(skandha10Text).toContain('भ्रामरी');
+
+    // Verify Skandha 11 has full 24-Adhyaya Kathavachak narration with >= 10 interleaved Sanskrit shlokas per Adhyaya
+    const skandha11 = chapters.find((c) => c.id === 'devi-bhagavata-skandha-11')!;
+    const sk11Indices: number[] = [];
+    skandha11.blocks.forEach((b, idx) => {
+      if (b.kind === 'h3' && b.text.startsWith('अध्याय ')) sk11Indices.push(idx);
+    });
+    expect(sk11Indices.length).toBe(24);
+
+    for (let i = 0; i < sk11Indices.length; i++) {
+      const start = sk11Indices[i];
+      const end = i + 1 < sk11Indices.length ? sk11Indices[i + 1] : skandha11.blocks.length;
+      const slice = skandha11.blocks.slice(start + 1, end);
+      expect(slice.filter((b) => b.kind === 'mantra').length).toBeGreaterThanOrEqual(10);
+      for (let j = 1; j < slice.length; j++) {
+        expect(slice[j - 1].kind === 'mantra' && slice[j].kind === 'mantra').toBe(false);
+      }
+    }
+
+    const skandha11Text = skandha11.blocks.map((b) => b.text).join('\n');
+    expect(skandha11Text).toContain('सदाचार');
+    expect(skandha11Text).toContain('रुद्राक्ष');
+    expect(skandha11Text).toContain('त्रिपुण्ड्र');
+    expect(skandha11Text).toContain('सन्ध्या');
+    expect(skandha11Text).toContain('गायत्री');
+
+    // Verify Skandha 12 has full 14-Adhyaya Kathavachak narration with >= 10 interleaved Sanskrit shlokas per Adhyaya
+    const skandha12 = chapters.find((c) => c.id === 'devi-bhagavata-skandha-12')!;
+    const sk12Indices: number[] = [];
+    skandha12.blocks.forEach((b, idx) => {
+      if (b.kind === 'h3' && b.text.startsWith('अध्याय ')) sk12Indices.push(idx);
+    });
+    expect(sk12Indices.length).toBe(14);
+
+    for (let i = 0; i < sk12Indices.length; i++) {
+      const start = sk12Indices[i];
+      const end = i + 1 < sk12Indices.length ? sk12Indices[i + 1] : skandha12.blocks.length;
+      const slice = skandha12.blocks.slice(start + 1, end);
+      expect(slice.filter((b) => b.kind === 'mantra').length).toBeGreaterThanOrEqual(10);
+      for (let j = 1; j < slice.length; j++) {
+        expect(slice[j - 1].kind === 'mantra' && slice[j].kind === 'mantra').toBe(false);
+      }
+    }
+
+    const skandha12Text = skandha12.blocks.map((b) => b.text).join('\n');
+    expect(skandha12Text).toContain('गायत्री');
+    expect(skandha12Text).toContain('मणिद्वीप');
+    expect(skandha12Text).toContain('कल्पवृक्ष');
+    expect(skandha12Text).toContain('भुवनेश्वरी');
+    expect(skandha12Text).toContain('जनमेजय');
+
     // Guard against duplicate Sanskrit shlokas and duplicate Nepali bhavartha lines across all 14 sections
     const normalizeText = (s: string) => s.replace(/[\s।॥,;:–\-—]/g, '');
     const seenMantras = new Set<string>();
@@ -1410,7 +1585,7 @@ describe('Puja & Complete 42-Chapter Agnisthapana + Rudri + Durga Saptashati Eng
         .replace(/[।॥,;:–\-—"'“”‘’()?!\n]/g, ' ')
         .split(/\s+/)
         .filter((w) => w.length >= 2 && !stopwords.has(w));
-    for (const sk of [skandha1, skandha2, skandha3, skandha4, skandha5]) {
+    for (const sk of [skandha1, skandha2, skandha3, skandha4, skandha5, skandha6, skandha7, skandha8, skandha9, skandha10, skandha11, skandha12]) {
       for (let i = 0; i < sk.blocks.length; i++) {
         if (sk.blocks[i].kind !== 'mantra') continue;
         const prev = sk.blocks[i - 1]?.kind === 'directive' ? sk.blocks[i - 1].text : '';
@@ -1442,6 +1617,13 @@ describe('Puja & Complete 42-Chapter Agnisthapana + Rudri + Durga Saptashati Eng
       [skandha3, 30],
       [skandha4, 25],
       [skandha5, 35],
+      [skandha6, 31],
+      [skandha7, 40],
+      [skandha8, 24],
+      [skandha9, 50],
+      [skandha10, 13],
+      [skandha11, 24],
+      [skandha12, 14],
     ] as const) {
       const adhyayaIndices: number[] = [];
       sk.blocks.forEach((b, idx) => {
