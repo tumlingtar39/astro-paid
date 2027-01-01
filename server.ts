@@ -374,84 +374,112 @@ app.post('/api/numerology', (req, res) => {
       return res.status(400).json({ error: language === 'en' ? 'Date of birth is required.' : 'जन्ममिति आवश्यक छ।' });
     }
 
-    const cleanDate = birthDate.replace(/[^0-9]/g, '');
-    let daySum = 0;
-    const dateObj = new Date(birthDate);
-    const dayVal = dateObj.getDate();
-    
-    // Mulank: sum of day digits
-    let tempDay = dayVal;
-    while (tempDay > 0) {
-      daySum += tempDay % 10;
-      tempDay = Math.floor(tempDay / 10);
-    }
-    while (daySum > 9) {
-      let t = daySum;
-      daySum = 0;
-      while (t > 0) { daySum += t % 10; t = Math.floor(t / 10); }
-    }
-    const mulank = daySum === 0 ? 1 : daySum;
+    const reduceDigits = (num: number): number => {
+      let sum = Math.abs(num);
+      while (sum > 9) {
+        let t = sum;
+        sum = 0;
+        while (t > 0) { sum += t % 10; t = Math.floor(t / 10); }
+      }
+      return sum || 1;
+    };
 
-    // Bhagyank: sum of all date digits
-    let totalSum = 0;
-    for (let char of cleanDate) {
-      totalSum += parseInt(char, 10) || 0;
-    }
-    while (totalSum > 9) {
-      let t = totalSum;
-      totalSum = 0;
-      while (t > 0) { totalSum += t % 10; t = Math.floor(t / 10); }
-    }
-    const bhagyank = totalSum === 0 ? 3 : totalSum;
+    // Parse YYYY-MM-DD directly to avoid UTC timezone off-by-one shifts
+    const parts = String(birthDate).split('-');
+    const yearVal = parseInt(parts[0] || '', 10) || 1998;
+    const monthVal = parseInt(parts[1] || '', 10) || 1;
+    const dayVal = parseInt(parts[2] || '', 10) || 1;
+
+    const mulank = reduceDigits(dayVal);
+    const fullDateDigits = `${dayVal}${monthVal}${yearVal}`.split('').reduce((a, d) => a + (parseInt(d, 10) || 0), 0);
+    const bhagyank = reduceDigits(fullDateDigits);
 
     // Namank: sum of name letters based on Chaldean numerology
     const charValues: { [key: string]: number } = {
-      A:1, I:1, J:1, Q:1, Y:1,
-      B:2, G:2, K:2,
-      C:3, D:3, E:5, F:8,
-      H:5, L:3, M:4, N:5,
-      O:7, P:8, R:2, S:3,
-      T:4, U:6, V:6, W:6, X:5, Z:7
+      A: 1, I: 1, J: 1, Q: 1, Y: 1,
+      B: 2, K: 2, R: 2,
+      C: 3, G: 3, L: 3, S: 3,
+      D: 4, M: 4, T: 4,
+      E: 5, H: 5, N: 5, X: 5,
+      U: 6, V: 6, W: 6,
+      O: 7, Z: 7,
+      F: 8, P: 8,
     };
     let nameSum = 0;
     if (fullName) {
-      const upper = fullName.toUpperCase();
-      for (let ch of upper) {
+      const upper = String(fullName).toUpperCase().replace(/[^A-Z]/g, '');
+      for (const ch of upper) {
         if (charValues[ch]) nameSum += charValues[ch];
       }
     }
-    while (nameSum > 9) {
-      let t = nameSum;
-      nameSum = 0;
-      while (t > 0) { nameSum += t % 10; t = Math.floor(t / 10); }
-    }
-    const namank = nameSum === 0 ? mulank : nameSum;
+    const namank = nameSum === 0 ? mulank : reduceDigits(nameSum);
 
     const meaningsNe: { [key: number]: { trait: string, planet: string, career: string } } = {
-      1: { trait: 'नेतृत्वदायी, साहसी र महत्त्वाकांक्षी (Sun/सूर्य)', planet: 'सूर्य', career: 'प्रशासन, राजनीति, व्यवस्थापन, उद्यमशीलता' },
-      2: { trait: 'शान्त, भावुक, कल्पनाशील र सहयोगी (Moon/चन्द्रमा)', planet: 'चन्द्रमा', career: 'कला, शिक्षण, परामर्श, लेखन, समाजसेवा' },
-      3: { trait: 'ज्ञानी, वक्ता, दार्शनिक र अनुशासनप्रेमी (Jupiter/बृहस्पति)', planet: 'बृहस्पति', career: 'शिक्षा, ज्योतिष, कानून, वित्तीय सल्लाहकार' },
-      4: { trait: 'मेहनती, व्यावहारिक र दूरदर्शी (Rahu/राहु)', planet: 'राहु', career: 'आईटी, इन्जिनियरिङ, अनुसन्धान, योजनाकार' },
-      5: { trait: 'चतुर, व्यापारी, सञ्चार कुशल र बौद्धिक (Mercury/बुध)', planet: 'बुध', career: 'व्यापार, मिडिया, सञ्चार, बैंकिङ, शेयर बजार' },
-      6: { trait: 'आकर्षक, प्रेमील, कलात्मक र सौन्दर्यप्रेमी (Venus/शुक्र)', planet: 'शुक्र', career: 'फैशन, डिजाइनिङ, संगीत, आतिथ्य, चलचित्र' },
-      7: { trait: 'गम्भीर, अनुसन्धानकर्ता, रहस्यवादी र आध्यात्मिक (Ketu/केतु)', planet: 'केतु', career: 'अनुसन्धान, अध्यात्म, दर्शन, विज्ञान, ज्योतिष' },
-      8: { trait: 'कर्मयोगी, सहनशील, न्यायप्रिय र सङ्घर्षशील (Saturn/शनि)', planet: 'शनि', career: 'उद्योग, निर्माण, कानून, रियल स्टेट, खानी' },
-      9: { trait: 'ऊर्जावान, योद्धा, मानवीय र परोपकारी (Mars/मंगल)', planet: 'मंगल', career: 'सेना, प्रहरी, चिकित्सा, खेलकुद, प्रविधि' },
+      1: { trait: 'सूर्यको प्रभाव: नेतृत्व क्षमता, आत्मबल, दृढ संकल्प र उच्च महत्वाकांक्षा।', planet: 'सूर्य', career: 'प्रशासन, राजनीति, व्यवस्थापन, सरकारी सेवा' },
+      2: { trait: 'चन्द्रमाको प्रभाव: कोमल हृदय, उच्च कल्पनाशक्ति, कलाप्रियता र शान्तिप्रिय स्वभाव।', planet: 'चन्द्रमा', career: 'कला, साहित्य, परामर्श, जनसम्पर्क' },
+      3: { trait: 'बृहस्पतिको प्रभाव: ज्ञान, बुद्धि, दूरदर्शिता, अध्यात्म र उत्कृष्ट अभिव्यक्ति क्षमता।', planet: 'बृहस्पति', career: 'शिक्षा, कानुन, ज्योतिष, धर्म, अनुसन्धान' },
+      4: { trait: 'राहुको प्रभाव: तार्किक क्षमता, योजना निर्माण, प्राविधिक दक्षता र साहसी निर्णय।', planet: 'राहु', career: 'सूचना प्रविधि, इन्जिनियरिङ, राजनीति, व्यापार' },
+      5: { trait: 'बुधको प्रभाव: तिखो बुद्धि, व्यापारिक चातुर्य, आकर्षक संवाद र अनुकूलन क्षमता।', planet: 'बुध', career: 'बैंकिङ, व्यापार, सञ्चार, पत्रकारिता, मार्केटिङ' },
+      6: { trait: 'शुक्रको प्रभाव: सौन्दर्यबोध, विलासिता, आकर्षक व्यक्तित्व र पारिवारिक समर्पण।', planet: 'शुक्र', career: 'फेसन, संगीत, हस्पिटालिटी, सौन्दर्य, डिजाइन' },
+      7: { trait: 'केतुको प्रभाव: गम्भीर चिन्तन, रहस्यमय ज्ञान, आध्यात्मिक झुकाव र अनुसन्धान।', planet: 'केतु', career: 'दार्शनिक, अनुसन्धान, ज्योतिष, योग तथा अध्यात्म' },
+      8: { trait: 'शनिको प्रभाव: कडा परिश्रम, धैर्य, न्यायप्रियता, दूरगामी सोच र संगठनात्मक शक्ति।', planet: 'शनि', career: 'उद्योग, कानुन, निर्माण, प्रशासन, कृषि' },
+      9: { trait: 'मंगलको प्रभाव: अदम्य साहस, ऊर्जा, परोपकार, गतिशीलता र दृढ इच्छाशक्ति।', planet: 'मंगल', career: 'सेना, प्रहरी, चिकित्सा, खेलकुद, प्रविधि' },
     };
 
     const meaningsEn: { [key: number]: { trait: string, planet: string, career: string } } = {
-      1: { trait: 'Leadership, Ambitious & Courageous (Sun)', planet: 'Sun', career: 'Administration, Politics, Executive Management, Entrepreneurship' },
-      2: { trait: 'Peaceful, Intuitive & Diplomatic (Moon)', planet: 'Moon', career: 'Arts, Teaching, Counseling, Writing, Public Relations' },
-      3: { trait: 'Wise, Creative & Philosophical (Jupiter)', planet: 'Jupiter', career: 'Education, Astrology, Law, Financial Advisory' },
-      4: { trait: 'Hardworking, Practical & Visionary (Rahu)', planet: 'Rahu', career: 'IT, Engineering, Research, Strategic Planning' },
-      5: { trait: 'Versatile, Communicative & Intellectual (Mercury)', planet: 'Mercury', career: 'Commerce, Media, Journalism, Banking, Trading' },
-      6: { trait: 'Charming, Artistic & Compassionate (Venus)', planet: 'Venus', career: 'Fashion, Design, Music, Hospitality, Cinema' },
-      7: { trait: 'Analytical, Mystical & Spiritual (Ketu)', planet: 'Ketu', career: 'Scientific Research, Philosophy, Astrology, Meditation' },
-      8: { trait: 'Disciplined, Persistent & Justice-Minded (Saturn)', planet: 'Saturn', career: 'Industry, Construction, Law, Real Estate, Manufacturing' },
-      9: { trait: 'Energetic, Humanitarian & Courageous (Mars)', planet: 'Mars', career: 'Military, Medicine, Sports, Engineering, Technology' },
+      1: { trait: 'Ruled by Sun: Strong leadership, confidence, visionary willpower.', planet: 'Sun', career: 'Administration, Management, Politics, Leadership' },
+      2: { trait: 'Ruled by Moon: Compassionate, intuitive, artistic, and peace-loving.', planet: 'Moon', career: 'Arts, Counseling, Psychology, Public Relations' },
+      3: { trait: 'Ruled by Jupiter: Wisdom, intellect, spiritual depth, and eloquence.', planet: 'Jupiter', career: 'Education, Law, Astrology, Philosophy, Research' },
+      4: { trait: 'Ruled by Rahu: Analytical logic, strategic planning, technical mastery.', planet: 'Rahu', career: 'IT, Engineering, Strategy, Business Development' },
+      5: { trait: 'Ruled by Mercury: Sharp commerce acumen, communication, adaptability.', planet: 'Mercury', career: 'Banking, Trade, Media, Journalism, Marketing' },
+      6: { trait: 'Ruled by Venus: Grace, charm, harmony, luxury, and artistic creativity.', planet: 'Venus', career: 'Design, Hospitality, Entertainment, Fine Arts' },
+      7: { trait: 'Ruled by Ketu: Deep philosophical introspection, research, and spirituality.', planet: 'Ketu', career: 'Philosophy, Research, Yoga, Esoteric Studies' },
+      8: { trait: 'Ruled by Saturn: Hard work, perseverance, justice, long-term resilience.', planet: 'Saturn', career: 'Industry, Law, Civil Construction, Executive Ops' },
+      9: { trait: 'Ruled by Mars: Dynamic bravery, humanitarian spirit, boundless energy.', planet: 'Mars', career: 'Defense, Medicine, Athletics, Technology' },
     };
 
+    const profiles: Record<number, { luckyNumbers: number[]; unluckyNumbers: number[]; colorsNe: string[]; colorsEn: string[]; daysNe: string[]; daysEn: string[] }> = {
+      1: { luckyNumbers: [1, 2, 3, 9], unluckyNumbers: [8], colorsNe: ['सुनौलो', 'केसरी', 'सुन्तला'], colorsEn: ['Gold', 'Saffron', 'Orange'], daysNe: ['आइतबार', 'बिहीबार', 'सोमबार'], daysEn: ['Sunday', 'Thursday', 'Monday'] },
+      2: { luckyNumbers: [2, 1, 3, 5], unluckyNumbers: [8, 4], colorsNe: ['सेतो', 'क्रिम', 'हल्का हरियो'], colorsEn: ['White', 'Cream', 'Light Green'], daysNe: ['सोमबार', 'बिहीबार', 'शुक्रबार'], daysEn: ['Monday', 'Thursday', 'Friday'] },
+      3: { luckyNumbers: [3, 1, 2, 9], unluckyNumbers: [6], colorsNe: ['पहेँलो', 'सुनौलो', 'केसरी'], colorsEn: ['Yellow', 'Gold', 'Saffron'], daysNe: ['बिहीबार', 'मंगलबार', 'आइतबार'], daysEn: ['Thursday', 'Tuesday', 'Sunday'] },
+      4: { luckyNumbers: [4, 1, 5, 6], unluckyNumbers: [8, 9], colorsNe: ['निलो', 'खैरो', 'खरानी'], colorsEn: ['Blue', 'Brown', 'Grey'], daysNe: ['शनिबार', 'बुधबार', 'शुक्रबार'], daysEn: ['Saturday', 'Wednesday', 'Friday'] },
+      5: { luckyNumbers: [5, 1, 4, 6], unluckyNumbers: [2], colorsNe: ['हरियो', 'हल्का खैरो', 'सेतो'], colorsEn: ['Green', 'Light Brown', 'White'], daysNe: ['बुधबार', 'शुक्रबार', 'शनिबार'], daysEn: ['Wednesday', 'Friday', 'Saturday'] },
+      6: { luckyNumbers: [6, 4, 5, 8], unluckyNumbers: [3], colorsNe: ['सेतो', 'गुलाबी', 'हल्का निलो'], colorsEn: ['White', 'Pink', 'Light Blue'], daysNe: ['शुक्रबार', 'बुधबार', 'शनिबार'], daysEn: ['Friday', 'Wednesday', 'Saturday'] },
+      7: { luckyNumbers: [7, 1, 2, 6], unluckyNumbers: [8, 9], colorsNe: ['हल्का हरियो', 'सेतो', 'पहेँलो'], colorsEn: ['Light Green', 'White', 'Yellow'], daysNe: ['सोमबार', 'आइतबार', 'बिहीबार'], daysEn: ['Monday', 'Sunday', 'Thursday'] },
+      8: { luckyNumbers: [8, 4, 5, 6], unluckyNumbers: [1, 2, 9], colorsNe: ['गाढा निलो', 'कालो', 'बैजनी'], colorsEn: ['Dark Blue', 'Black', 'Violet'], daysNe: ['शनिबार', 'शुक्रबार', 'बुधबार'], daysEn: ['Saturday', 'Friday', 'Wednesday'] },
+      9: { luckyNumbers: [9, 1, 2, 3], unluckyNumbers: [5], colorsNe: ['रातो', 'सिन्दूरी', 'गुलाबी'], colorsEn: ['Red', 'Crimson', 'Pink'], daysNe: ['मंगलबार', 'बिहीबार', 'आइतबार'], daysEn: ['Tuesday', 'Thursday', 'Sunday'] },
+    };
+
+    const yearForecastNe: Record<number, string> = {
+      1: 'नयाँ सुरुवात, आत्मविश्वास, नेतृत्व र नयाँ योजना/व्यवसाय थालनीका लागि अत्यन्तै शुभ वर्ष रहनेछ।',
+      2: 'सहकार्य, सम्बन्ध सुदृढीकरण, धैर्य र सिर्जनशील काममा प्रगति मिल्ने सन्तुलित वर्ष रहनेछ।',
+      3: 'शिक्षा, ज्ञान, वाणी, सम्मान, कला र सामाजिक विस्तारमा विशेष सफलता मिल्ने वर्ष रहनेछ।',
+      4: 'अनुशासन, परिश्रम, स्थिरता र दीर्घकालीन आधार निर्माण गर्नुपर्ने कर्मप्रधान वर्ष रहनेछ।',
+      5: 'परिवर्तन, यात्रा, व्यापार विस्तार, सञ्चार र नयाँ अवसर प्राप्त हुने गतिशील वर्ष रहनेछ।',
+      6: 'परिवार, दाम्पत्य, गृह–सुख, कला–सौन्दर्य र आर्थिक सन्तुलनमा सुखद वृद्धि हुने वर्ष रहनेछ।',
+      7: 'अध्यात्म, अनुसन्धान, आत्म–चिन्तन, ध्यान र भित्री ज्ञानको विकास हुने गहिरो वर्ष रहनेछ।',
+      8: 'कर्मको फल, आर्थिक उन्नति, पद–प्रतिष्ठा र न्यायपूर्वक निर्णयबाट ठूलो उपलब्धि मिल्ने वर्ष रहनेछ।',
+      9: 'पुराना कामको सफल समापन, परोपकार, साहस र नयाँ अध्यायको तयारीका लागि फलदायी वर्ष रहनेछ।',
+    };
+
+    const yearForecastEn: Record<number, string> = {
+      1: 'A year of fresh beginnings, leadership, initiative, and launching ambitious new plans.',
+      2: 'A balanced year favoring partnerships, patience, intuition, and steady relationship growth.',
+      3: 'An expressive year highlighting learning, communication, creativity, and social recognition.',
+      4: 'A grounding year focused on discipline, hard work, structure, and long-term stability.',
+      5: 'A dynamic year bringing positive change, travel, trade growth, and exciting new opportunities.',
+      6: 'A harmonious year centered on family, love, domestic comfort, and financial steadiness.',
+      7: 'A reflective year ideal for research, spirituality, introspection, and deeper wisdom.',
+      8: 'A rewarding year for career achievements, authority, financial progress, and karmic results.',
+      9: 'A year of culmination, closure of old cycles, generosity, and preparing for a new chapter.',
+    };
+
+    const toDeva = (v: number) => String(v).replace(/[0-9]/g, (d) => '०१२३४५६७८९'[Number(d)] || d);
+    const currentYear = new Date().getFullYear();
+    const universalYearNum = reduceDigits(currentYear);
+    const personalYearNum = reduceDigits(reduceDigits(dayVal) + reduceDigits(monthVal) + universalYearNum);
     const meanings = language === 'en' ? meaningsEn : meaningsNe;
+    const profile = profiles[mulank] || profiles[1];
 
     const result = {
       mulank,
@@ -460,16 +488,14 @@ app.post('/api/numerology', (req, res) => {
       mulankMeaning: meanings[mulank]?.trait || (language === 'en' ? 'Balanced & Creative' : 'सन्तुलित र सिर्जनशील'),
       bhagyankMeaning: meanings[bhagyank]?.trait || (language === 'en' ? 'Progressive & Brave' : 'प्रगतिशील र साहसी'),
       namankMeaning: meanings[namank]?.trait || (language === 'en' ? 'Influential & Popular' : 'लोकप्रिय र प्रभावशाली'),
-      luckyNumbers: [mulank, (mulank + 2) % 9 || 9, (mulank + 4) % 9 || 9],
-      unluckyNumbers: [mulank === 8 ? 4 : 8],
-      luckyColors: mulank === 1 || mulank === 3 || mulank === 9
-        ? (language === 'en' ? ['Saffron', 'Gold', 'Red'] : ['केसरी', 'सुनौलो', 'रातो'])
-        : (language === 'en' ? ['White', 'Light Blue', 'Green'] : ['सेतो', 'हल्का निलो', 'हरियो']),
-      luckyDays: language === 'en' ? ['Sunday', 'Monday', 'Thursday'] : ['आइतबार', 'सोमबार', 'बिहीबार'],
+      luckyNumbers: profile.luckyNumbers,
+      unluckyNumbers: profile.unluckyNumbers,
+      luckyColors: language === 'en' ? profile.colorsEn : profile.colorsNe,
+      luckyDays: language === 'en' ? profile.daysEn : profile.daysNe,
       favorableCareers: [meanings[mulank]?.career, meanings[bhagyank]?.career],
       yearPrediction: language === 'en'
-        ? `For 2026, the influence of Mulank ${mulank} and Bhagyank ${bhagyank} indicates significant progress, career milestones, and spiritual growth.`
-        : `वर्ष २०२६ तपाईँका लागि मूलांक ${mulank} र भाग्यांक ${bhagyank} को प्रभावले गर्दा व्यवसाय, अध्ययन तथा व्यक्तिगत जीवनमा नयाँ फड्को मार्ने वर्ष हुनेछ।`
+        ? `For ${currentYear} (Universal Year ${universalYearNum} · ${meanings[universalYearNum]?.planet}), your Personal Year Number is ${personalYearNum} (${meanings[personalYearNum]?.planet}) — ${yearForecastEn[personalYearNum]} (combined with Mulank ${mulank} and Bhagyank ${bhagyank}).`
+        : `वर्ष ${toDeva(currentYear)} (विश्व वर्ष अंक ${toDeva(universalYearNum)} · ${meanings[universalYearNum]?.planet}) र तपाईँको व्यक्तिगत वर्ष अंक ${toDeva(personalYearNum)} (${meanings[personalYearNum]?.planet}) अनुसार — ${yearForecastNe[personalYearNum]} (मूलांक ${toDeva(mulank)} र भाग्यांक ${toDeva(bhagyank)} को संयुक्त प्रभावसहित)`
     };
 
     return res.json(result);

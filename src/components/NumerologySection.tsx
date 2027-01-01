@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { NumerologyResult, Language } from '../types';
 import { BookOpen, Sparkles, Star, TrendingUp, RefreshCw, ShieldCheck, Calendar, ArrowRightLeft } from 'lucide-react';
 import {
@@ -15,6 +15,134 @@ import {
 interface NumerologySectionProps {
   lang: Language;
 }
+
+const toNepaliDigits = (val: string | number): string => {
+  const map: Record<string, string> = {
+    '0': '०', '1': '१', '2': '२', '3': '३', '4': '४',
+    '5': '५', '6': '६', '7': '७', '8': '८', '9': '९',
+  };
+  return String(val).replace(/[0-9]/g, (d) => map[d] || d);
+};
+
+interface MulankProfile {
+  luckyNumbers: number[];
+  unluckyNumbers: number[];
+  luckyColorsNe: string[];
+  luckyColorsEn: string[];
+  luckyDaysNe: string[];
+  luckyDaysEn: string[];
+}
+
+const MULANK_PROFILES: Record<number, MulankProfile> = {
+  1: {
+    luckyNumbers: [1, 2, 3, 9],
+    unluckyNumbers: [8],
+    luckyColorsNe: ['सुनौलो', 'केसरी', 'सुन्तला'],
+    luckyColorsEn: ['Gold', 'Saffron', 'Orange'],
+    luckyDaysNe: ['आइतबार', 'बिहीबार', 'सोमबार'],
+    luckyDaysEn: ['Sunday', 'Thursday', 'Monday'],
+  },
+  2: {
+    luckyNumbers: [2, 1, 3, 5],
+    unluckyNumbers: [8, 4],
+    luckyColorsNe: ['सेतो', 'क्रिम', 'हल्का हरियो'],
+    luckyColorsEn: ['White', 'Cream', 'Light Green'],
+    luckyDaysNe: ['सोमबार', 'बिहीबार', 'शुक्रबार'],
+    luckyDaysEn: ['Monday', 'Thursday', 'Friday'],
+  },
+  3: {
+    luckyNumbers: [3, 1, 2, 9],
+    unluckyNumbers: [6],
+    luckyColorsNe: ['पहेँलो', 'सुनौलो', 'केसरी'],
+    luckyColorsEn: ['Yellow', 'Gold', 'Saffron'],
+    luckyDaysNe: ['बिहीबार', 'मंगलबार', 'आइतबार'],
+    luckyDaysEn: ['Thursday', 'Tuesday', 'Sunday'],
+  },
+  4: {
+    luckyNumbers: [4, 1, 5, 6],
+    unluckyNumbers: [8, 9],
+    luckyColorsNe: ['निलो', 'खैरो', 'खरानी'],
+    luckyColorsEn: ['Blue', 'Brown', 'Grey'],
+    luckyDaysNe: ['शनिबार', 'बुधबार', 'शुक्रबार'],
+    luckyDaysEn: ['Saturday', 'Wednesday', 'Friday'],
+  },
+  5: {
+    luckyNumbers: [5, 1, 4, 6],
+    unluckyNumbers: [2],
+    luckyColorsNe: ['हरियो', 'हल्का खैरो', 'सेतो'],
+    luckyColorsEn: ['Green', 'Light Brown', 'White'],
+    luckyDaysNe: ['बुधबार', 'शुक्रबार', 'शनिबार'],
+    luckyDaysEn: ['Wednesday', 'Friday', 'Saturday'],
+  },
+  6: {
+    luckyNumbers: [6, 4, 5, 8],
+    unluckyNumbers: [3],
+    luckyColorsNe: ['सेतो', 'गुलाबी', 'हल्का निलो'],
+    luckyColorsEn: ['White', 'Pink', 'Light Blue'],
+    luckyDaysNe: ['शुक्रबार', 'बुधबार', 'शनिबार'],
+    luckyDaysEn: ['Friday', 'Wednesday', 'Saturday'],
+  },
+  7: {
+    luckyNumbers: [7, 1, 2, 6],
+    unluckyNumbers: [8, 9],
+    luckyColorsNe: ['हल्का हरियो', 'सेतो', 'पहेँलो'],
+    luckyColorsEn: ['Light Green', 'White', 'Yellow'],
+    luckyDaysNe: ['सोमबार', 'आइतबार', 'बिहीबार'],
+    luckyDaysEn: ['Monday', 'Sunday', 'Thursday'],
+  },
+  8: {
+    luckyNumbers: [8, 4, 5, 6],
+    unluckyNumbers: [1, 2, 9],
+    luckyColorsNe: ['गाढा निलो', 'कालो', 'बैजनी'],
+    luckyColorsEn: ['Dark Blue', 'Black', 'Violet'],
+    luckyDaysNe: ['शनिबार', 'शुक्रबार', 'बुधबार'],
+    luckyDaysEn: ['Saturday', 'Friday', 'Wednesday'],
+  },
+  9: {
+    luckyNumbers: [9, 1, 2, 3],
+    unluckyNumbers: [5],
+    luckyColorsNe: ['रातो', 'सिन्दूरी', 'गुलाबी'],
+    luckyColorsEn: ['Red', 'Crimson', 'Pink'],
+    luckyDaysNe: ['मंगलबार', 'बिहीबार', 'आइतबार'],
+    luckyDaysEn: ['Tuesday', 'Thursday', 'Sunday'],
+  },
+};
+
+const PERSONAL_YEAR_FORECAST_NE: Record<number, string> = {
+  1: 'नयाँ सुरुवात, आत्मविश्वास, नेतृत्व र नयाँ योजना/व्यवसाय थालनीका लागि अत्यन्तै शुभ वर्ष रहनेछ।',
+  2: 'सहकार्य, सम्बन्ध सुदृढीकरण, धैर्य र सिर्जनशील काममा प्रगति मिल्ने सन्तुलित वर्ष रहनेछ।',
+  3: 'शिक्षा, ज्ञान, वाणी, सम्मान, कला र सामाजिक विस्तारमा विशेष सफलता मिल्ने वर्ष रहनेछ।',
+  4: 'अनुशासन, परिश्रम, स्थिरता र दीर्घकालीन आधार निर्माण गर्नुपर्ने कर्मप्रधान वर्ष रहनेछ।',
+  5: 'परिवर्तन, यात्रा, व्यापार विस्तार, सञ्चार र नयाँ अवसर प्राप्त हुने गतिशील वर्ष रहनेछ।',
+  6: 'परिवार, दाम्पत्य, गृह–सुख, कला–सौन्दर्य र आर्थिक सन्तुलनमा सुखद वृद्धि हुने वर्ष रहनेछ।',
+  7: 'अध्यात्म, अनुसन्धान, आत्म–चिन्तन, ध्यान र भित्री ज्ञानको विकास हुने गहिरो वर्ष रहनेछ।',
+  8: 'कर्मको फल, आर्थिक उन्नति, पद–प्रतिष्ठा र न्यायपूर्वक निर्णयबाट ठूलो उपलब्धि मिल्ने वर्ष रहनेछ।',
+  9: 'पुराना कामको सफल समापन, परोपकार, साहस र नयाँ अध्यायको तयारीका लागि फलदायी वर्ष रहनेछ।',
+};
+
+const PERSONAL_YEAR_FORECAST_EN: Record<number, string> = {
+  1: 'A year of fresh beginnings, leadership, initiative, and launching ambitious new plans.',
+  2: 'A balanced year favoring partnerships, patience, intuition, and steady relationship growth.',
+  3: 'An expressive year highlighting learning, communication, creativity, and social recognition.',
+  4: 'A grounding year focused on discipline, hard work, structure, and long-term stability.',
+  5: 'A dynamic year bringing positive change, travel, trade growth, and exciting new opportunities.',
+  6: 'A harmonious year centered on family, love, domestic comfort, and financial steadiness.',
+  7: 'A reflective year ideal for research, spirituality, introspection, and deeper wisdom.',
+  8: 'A rewarding year for career achievements, authority, financial progress, and karmic results.',
+  9: 'A year of culmination, closure of old cycles, generosity, and preparing for a new chapter.',
+};
+
+const getPlanetLabel = (num: number, isNe: boolean): string => {
+  const ne: Record<number, string> = {
+    1: 'सूर्य', 2: 'चन्द्रमा', 3: 'बृहस्पति', 4: 'राहु', 5: 'बुध',
+    6: 'शुक्र', 7: 'केतु', 8: 'शनि', 9: 'मंगल',
+  };
+  const en: Record<number, string> = {
+    1: 'Sun', 2: 'Moon', 3: 'Jupiter', 4: 'Rahu', 5: 'Mercury',
+    6: 'Venus', 7: 'Ketu', 8: 'Saturn', 9: 'Mars',
+  };
+  return (isNe ? ne[num] : en[num]) || (isNe ? 'सूर्य' : 'Sun');
+};
 
 // Chaldean & Pythagorean calculation helper
 const computeClientNumerology = (fullName: string, birthDate: string, language: Language): NumerologyResult => {
@@ -84,6 +212,11 @@ const computeClientNumerology = (fullName: string, birthDate: string, language: 
   };
 
   const selectedTraits = isNe ? traitsNe : traitsEn;
+  const currentYear = new Date().getFullYear();
+  const universalYearNum = reduceDigits(currentYear);
+  const personalYearNum = reduceDigits(reduceDigits(day) + reduceDigits(month) + universalYearNum);
+  const profile = MULANK_PROFILES[mulank] || MULANK_PROFILES[1];
+  const currentYearNe = toNepaliDigits(currentYear);
 
   return {
     mulank,
@@ -92,16 +225,14 @@ const computeClientNumerology = (fullName: string, birthDate: string, language: 
     mulankMeaning: selectedTraits[mulank]?.trait || (isNe ? 'सन्तुलित र सिर्जनशील' : 'Balanced & Creative'),
     bhagyankMeaning: selectedTraits[bhagyank]?.trait || (isNe ? 'प्रगतिशील र साहसी' : 'Progressive & Brave'),
     namankMeaning: selectedTraits[namank]?.trait || (isNe ? 'लोकप्रिय र प्रभावशाली' : 'Influential & Popular'),
-    luckyNumbers: [mulank, (mulank + 2) % 9 || 9, (mulank + 4) % 9 || 9],
-    unluckyNumbers: [mulank === 8 ? 4 : 8],
-    luckyColors: mulank === 1 || mulank === 3 || mulank === 9
-      ? (isNe ? ['केसरी', 'सुनौलो', 'रातो'] : ['Saffron', 'Gold', 'Red'])
-      : (isNe ? ['सेतो', 'हल्का निलो', 'हरियो'] : ['White', 'Light Blue', 'Green']),
-    luckyDays: isNe ? ['आइतबार', 'सोमबार', 'बिहीबार'] : ['Sunday', 'Monday', 'Thursday'],
+    luckyNumbers: profile.luckyNumbers,
+    unluckyNumbers: profile.unluckyNumbers,
+    luckyColors: isNe ? profile.luckyColorsNe : profile.luckyColorsEn,
+    luckyDays: isNe ? profile.luckyDaysNe : profile.luckyDaysEn,
     favorableCareers: [selectedTraits[mulank]?.career, selectedTraits[bhagyank]?.career].filter(Boolean),
     yearPrediction: isNe
-      ? `वर्ष २०२६ तपाईँका लागि मूलांक ${mulank} र भाग्यांक ${bhagyank} को प्रभावले गर्दा व्यवसाय, अध्ययन, अध्यात्म तथा व्यक्तिगत जीवनमा नयाँ सफलता र उन्नतिको ढोका खोल्नेछ।`
-      : `For 2026, the combined synergy of Mulank ${mulank} and Bhagyank ${bhagyank} indicates notable milestones, financial growth, and spiritual harmony.`
+      ? `वर्ष ${currentYearNe} (विश्व वर्ष अंक ${toNepaliDigits(universalYearNum)} · ${getPlanetLabel(universalYearNum, true)}) र तपाईँको व्यक्तिगत वर्ष अंक ${toNepaliDigits(personalYearNum)} (${getPlanetLabel(personalYearNum, true)}) अनुसार — ${PERSONAL_YEAR_FORECAST_NE[personalYearNum]} (मूलांक ${toNepaliDigits(mulank)} र भाग्यांक ${toNepaliDigits(bhagyank)} को संयुक्त प्रभावसहित)`
+      : `For ${currentYear} (Universal Year ${universalYearNum} · ${getPlanetLabel(universalYearNum, false)}), your Personal Year Number is ${personalYearNum} (${getPlanetLabel(personalYearNum, false)}) — ${PERSONAL_YEAR_FORECAST_EN[personalYearNum]} (combined with Mulank ${mulank} and Bhagyank ${bhagyank}).`
   };
 };
 
@@ -120,6 +251,12 @@ export const NumerologySection: React.FC<NumerologySectionProps> = ({ lang }) =>
     computeClientNumerology('', DEFAULT_AD_DATE, lang)
   );
   const [isLoading, setIsLoading] = useState(false);
+
+  const currentDisplayYear = new Date().getFullYear();
+
+  useEffect(() => {
+    setResult(computeClientNumerology(fullName, latestDateRef.current || birthDate, lang));
+  }, [lang]);
 
   const bsYearOptions = useMemo(() => {
     const years: number[] = [];
@@ -438,7 +575,11 @@ export const NumerologySection: React.FC<NumerologySectionProps> = ({ lang }) =>
               <div className="bg-gradient-to-r from-amber-900/50 to-amber-950/60 p-4 rounded-xl border border-amber-700/60 text-xs space-y-1">
                 <h4 className="font-bold text-amber-300 flex items-center gap-1.5">
                   <TrendingUp className="w-4 h-4 text-amber-400" />
-                  <span>{lang === 'ne' ? 'वार्षिक पूर्वानुमान:' : 'Yearly Forecast:'}</span>
+                  <span>
+                    {lang === 'ne'
+                      ? `वार्षिक पूर्वानुमान (${toNepaliDigits(currentDisplayYear)}):`
+                      : `Yearly Forecast (${currentDisplayYear}):`}
+                  </span>
                 </h4>
                 <p className="text-amber-100/90 leading-relaxed">{result.yearPrediction}</p>
               </div>
